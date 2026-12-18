@@ -1,0 +1,49 @@
+# Main experimental campaign (pre-registered in docs/PROTOCOL.md before the main runs).
+# Every run of a campaign must match campaigns/<campaign_id>/campaign_fingerprint.json (written by its first
+# run: trainer, device, dataset_id, data content hash, config hashes, seeds, budget, LLM settings, git sha,
+# code hash). The real campaign (this campaign_id) only starts runs from a clean git tree.
+campaign_id: main_v1
+# Which dataset CILIA_DATA_YAML points at (recorded in every manifest and in the campaign fingerprint):
+#   cilia_v1    the cilia frames (main dataset; private patient data, outside the repository)
+#   bbbc038_v1  the public BBBC038v1 nuclei set (backup / public demo; scripts/prepare_bbbc038.py)
+# Switching datasets = change dataset_id AND llm.task_description below (and use a new campaign_id).
+dataset_id: cilia_v1
+methods: [llm_reflection, tpe, llm_no_reflection, random]   # block order for repeat 0; rotated by 1 per repeat
+repeats: 3
+budget_gpu_seconds: 1800        # 30 GPU-minutes per search
+min_trial_seconds: 90           # overwritten from pilot: cost of the cheapest config
+hard_kill_margin_seconds: 60
+seed_base: 1000                 # trial seed = seed_base*(repeat+1) + trial_index ; sampler seed = seed_base*(repeat+1)
+trainer: ultralytics            # 'mock' for development / viva demo
+device: "mps"                   # main machine: Apple M4 Pro (MPS); "0" = first CUDA GPU, "cpu"
+data_yaml_env: CILIA_DATA_YAML  # env var pointing at the generated train/val data.yaml (no test key)
+tpe:
+  n_startup_trials: 3
+  multivariate: true
+llm:
+  backend: ollama
+  base_url: "http://127.0.0.1:11434"   # loopback only; never expose Ollama beyond localhost
+  model: "qwen3.5:9b-q4_K_M"
+  expected_digest_prefix: "56671c2ab938"
+  think: false
+  keep_alive: 0                 # unload after every call so YOLO gets the whole GPU
+  num_ctx: 16384
+  options:
+    temperature: 0.7
+    top_p: 0.8
+    top_k: 20
+    min_p: 0.0
+    presence_penalty: 1.5
+  max_turns_per_decision: 6
+  max_repairs: 2
+  memory_max_lessons: 8
+  lesson_max_chars: 280
+  request_timeout_seconds: 300
+  # The dataset/task sentence of the agent's system prompt (plain text: no paths or file names). This is the
+  # default cilia text of agent/prompts.py. For BBBC038v1 (dataset_id bbbc038_v1) use instead:
+  #   "You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a small
+  #    single-class fluorescence/brightfield/histology microscopy dataset of cell nuclei with many small,
+  #    dense objects."
+  task_description: >-
+    You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a small
+    single-class microscopy dataset of thin cilia structures (grayscale video frames).

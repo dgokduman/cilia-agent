@@ -1,0 +1,67 @@
+# --- data & privacy: NEVER commit (patient microscopy data) ---
+/data/
+/datasets/
+/weights/
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.npy
+*.cache
+splits/*.csv
+!splits/bbbc038_split_v1.csv
+configs/data*.yaml
+!configs/data.example.yaml
+# images anywhere except paper figures
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.bmp
+!paper/figures/**
+!docs/figures/**
+!results/**/figures/*.png
+# previous report contains embedded patient images
+*REPORT*.md
+
+# --- model weights & run outputs ---
+*.pt
+*.pth
+*.onnx
+runs/
+campaigns/
+results/raw/
+# overnight logs belong under campaigns/, never in the repo root
+/*.log
+/*_log.txt
+
+# --- secrets ---
+.env
+.env.*
+!.env.example
+
+# --- python / tooling ---
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+Thumbs.db
+desktop.ini
+ehthumbs.db
+
+# --- latex ---
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/**/*.aux
+paper/**/*.log
+paper/*.toc
