@@ -33,7 +33,7 @@ Input size & 512, 640 px \\
 Epochs $E$ & 10, 20, 30 \\
 lr0 & $3\cdot10^{-4}$, $10^{-3}$, $3\cdot10^{-3}$ \\
 Augmentation & \emph{light}: no mosaic, scale 0.2, translate 0.05, brightness 0.2;
-  \emph{default} (Ultralytics): mosaic, scale 0.5, translate 0.1, brightness 0.4;
+  \emph{default} (Ultralytics~\cite{jocher2023yolov8}): mosaic, scale 0.5, translate 0.1, brightness 0.4;
   \emph{heavy}: mosaic, mixup 0.1, copy-paste 0.3, scale 0.7, translate 0.2, brightness 0.5, rotation
   $\pm15^\circ$, vertical flip. All: horizontal flip, no hue or saturation jitter \\
 \midrule
@@ -52,10 +52,12 @@ Other & fp32 (Ultralytics disables AMP on MPS); deterministic flag (MPS is not b
 Algorithm~\ref{alg:loop} is the only search loop in the code, and its ledger rules hold for every method:
 (i)~the charged cost is the wall-clock time from spawning the training subprocess to its exit, including
 start-up, validation and the final re-validation; (ii)~failed trials are charged in full; (iii)~proposals
-outside $\mathcal{X}$ or equal to a trained configuration are rejected at no cost and counted, and the search
-ends after three consecutive proposal failures or 25 rejections; (iv)~LLM time is logged but not charged. As
-LLM and trainer share one machine, an uncharged guard waits before each trial until Ollama has unloaded the
-model. Each search starts with a new searcher seeded with $1000(r+1)$, so no state carries over.
+outside $\mathcal{X}$ or equal to a trained configuration are rejected without GPU time, never for their
+expected cost; rejections, incl.\ proposal failures (agent decisions that end without \runtrial{} or
+\stopact), are counted, and the search ends after three consecutive proposal failures or 25 rejections;
+(iv)~LLM time is logged but not charged. As LLM and trainer share one machine, an uncharged guard waits before
+each trial until Ollama has unloaded the model. Each search starts with a new searcher seeded with
+$1000(r+1)$, so no state carries over.
 
 \begin{algorithm}[t]
 \caption{Shared search loop \runsearch{} (every method)}\label{alg:loop}
@@ -93,35 +95,48 @@ truncated trials (soft-stopped after at least one epoch) have a score; failed an
 which the record type enforces.
 
 \subsection{LLM Agent}\label{sec:agent}
+Fig.~\ref{fig:arch} shows the agent from left to right. (a)~\emph{Reasoning and planning}: in one decision (a
+call of \cd{propose}) the planner reads the state message, writes a short \cd{reasoning} text before it names an
+action, and attaches to every \runtrial{} a plan (hypothesis, expected effect, predicted score $\hat v_k$) made
+with the budget and cost table in view. (b)~\emph{Tool calling}: the four actions of Table~\ref{tab:tools} are
+schema-constrained JSON objects; a read-only tool call is answered by a \cd{TOOL\_RESULT} message, an unusable
+reply by a repair request. \checkconfig{} (the prompt asks for it before every \runtrial) returns the cost
+table's estimate plus the validity and duplicate check, so it verifies a candidate; only \getcurve{} returns
+information that the system prompt and state message do not already hold. (c)~\emph{Execution and feedback loop}: an accepted \runtrial{} enters
+Algorithm~\ref{alg:loop} and trains in a real Ultralytics subprocess; its \cd{TrialRecord} returns as a row of
+the next state message, and \lr{} adds a lesson that later state messages show.
+
 \emph{Planner and state.} The planner is Qwen3.5-9B~\cite{qwen35} (Q4\_K\_M), served by a local Ollama on the
-loopback interface with thinking off, temperature 0.7, top-p 0.8, top-k 20, presence penalty 1.5, a
-16{,}384-token context without truncation and seed $1000(r+1)+n$ for the $n$-th call of a search; the model
-digest is checked, and the model is unloaded after every call. One call of \cd{propose} is one decision: a
-fresh conversation of a system prompt, a state message and at most six model turns. The system prompt gives the
-objective (the best validation \mapm{} within the budget), a one-sentence task description, the grid, the
-trainer facts of Table~\ref{tab:space}, the budget rules and the action protocol, but no findings
-of~\cite{aykut2025cilia}. The state message holds the budget, a cost table (estimated GPU-seconds for every
-network, size and epoch count, and whether the run fits), one numeric row per earlier trial (configuration,
-status, epochs done, cost, validation mask mAP50-95 and mAP50, the agent's prediction), the best trial and the
+loopback interface with temperature 0.7, top-p 0.8, top-k 20, presence penalty 1.5, a 16{,}384-token context
+without truncation and seed $1000(r+1)+n$ for the $n$-th call of a search; the model digest is checked, and
+the model is unloaded after every call. Thinking is off by design: a hidden thinking trace would lengthen every call,
+which must fit the context, and the client keeps only the reply, whereas the \cd{reasoning} field keeps a brief
+rationale visible in the logged decision; the four sampling values follow the model card's recommendation for
+non-thinking mode (general tasks)~\cite{qwen35}. A decision is a fresh conversation of a system prompt, a state
+message and at most six model turns. The system prompt gives the objective (the best validation \mapm{}
+within the budget), a one-sentence task description, the grid, the trainer facts of Table~\ref{tab:space},
+the budget rules and the action protocol, but no findings of~\cite{aykut2025cilia}. The state message holds
+the budget, a cost table (estimated GPU-seconds for every network, size and epoch count, and whether the run
+fits), one numeric row per earlier trial (configuration, status, epochs done, cost, validation mask mAP50-95 and mAP50, the agent's prediction), the best trial and the
 errors of a runner rejection. No image, path, file name, log or exception text reaches the LLM (unit-tested).
 
 \emph{Action protocol.} As in ReAct~\cite{yao2023react}, every turn is an action: one JSON object with the keys
 \cd{reasoning}, \cd{action} $\in\{$\checkconfig, \getcurve, \runtrial, \stopact$\}$, \cd{config},
-\cd{trial\_id}, \cd{hypothesis}, \cd{expected\_effect} and \cd{expected\_val\_map}, all required and \cd{null}
-where they do not apply. The schema is passed as Ollama's \cd{format} argument~\cite{ollamaformat}, which
-constrains decoding to these keys and action names, to grid values and to capped string lengths; native tool
-calling is not used because its arguments are not schema-constrained in this Ollama version. The prompt asks
-every \runtrial{} for a falsifiable one-sentence hypothesis relative to an earlier trial, its expected effect
+\cd{trial\_id}, \cd{hypothesis}, \cd{expected\_effect} and \cd{expected\_val\_map}, in this order, all
+required and \cd{null} where they do not apply. The schema is passed as Ollama's \cd{format}
+argument~\cite{ollamaformat}, which constrains decoding to these keys and action names, to grid values and to
+capped string lengths; native tool calling is not used because its arguments are not schema-constrained in
+this Ollama version. The prompt asks every \runtrial{} for a falsifiable one-sentence hypothesis relative to an earlier trial, its expected effect
 and a prediction $\hat v_k$ of the validation \mapm; as the grammar enforces neither numeric ranges nor rules
 across fields, the guardrails check that both texts are non-empty and $\hat v_k\in[0,1]$. $|\hat v_k-v_k|$
 measures calibration, and $\hat v_k$ appears in later state messages.
 
-\emph{Tools and repair.} Only \runtrial{} spends GPU time; the read-only tools (Table~\ref{tab:tools}) let
-the agent check a candidate or inspect a learning curve before it commits. The cost estimate
+\emph{Tools and repair.} Only \runtrial{} spends GPU time. The cost estimate
 $\hat c(x)=o+E\,\tau(\text{network},\text{size})$ uses the pilot's overhead $o$ and seconds per epoch $\tau$; once a network and size have been trained in the
 search, the observed $\tau$ replaces the prior, and other pairs are scaled by the mean observed-to-prior ratio.
-A reply that is not valid JSON or cannot be executed gets the errors back with a request for a corrected
-object; after two repairs or six turns, \cd{propose} fails, which is counted and costs no GPU time.
+A reply that is not valid JSON or cannot be executed (e.g., a \runtrial{} of a trained configuration) gets the
+errors back with a request for a corrected object; a third such reply or six turns without \runtrial{} or
+\stopact{} make \cd{propose} fail, which counts as a rejection and costs no GPU time.
 
 \begin{table}[t]
 \caption{Agent actions: input, output and guardrails}\label{tab:tools}
@@ -149,7 +164,8 @@ the trials its hypothesis names, the budget, the history and its lessons, it wri
 keeps the last eight lessons, starts empty in every search and is never shared; a failed reflection is
 skipped. \lnr{} makes no call in \cd{observe}, and its decision prompts equal those of \lr{} (unit-tested)
 except for a paragraph announcing reflection and the lesson section. The support labels are stored for the
-analysis but never shown, so the ablation removes exactly the written lessons.
+analysis but never shown, so the ablation removes the reflection call and its lessons; as the per-call seed
+counter also advances on reflection calls, the LLM sampling seeds of later decisions differ as well.
 
 \subsection{Baselines}\label{sec:baselines}
 Random search~\cite{bergstra2012random} draws uniformly \emph{without replacement} from the untried

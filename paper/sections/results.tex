@@ -4,17 +4,11 @@
 \section{Results}\label{sec:results}
 
 \subsection{Main Comparison (RQ1)}\label{sec:main}
-Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Ranking by mean test
-\mapm; whether the paired differences of \lr{} and \lnr{} to TPE and Random share their sign in all three
-repeats; their size relative to the spread between repeats.} The references show what one fixed
-50-epoch configuration reaches without search and are read by the rule of Section~\ref{sec:analysis}. The
-previous study reported 0.36 (validation, mask) and 0.317 (external frames, box or mask not stated) mAP50-95
-after 50--100 epochs~\cite{aykut2025cilia}; with another split, test set and platform, neither is comparable.
-
+% table* defined before the text so that it floats to the top of the next page, as in the draft layout
 \begin{table*}[t]
 \caption{Main results: test scores of the selected models (mean $\pm$ std over $R=3$ repeats; values of
-repeats 0/1/2) and resources per search. Val.: selection score. GPU-min: charged GPU time (budget $B=40$).
-F/T/R: failed, truncated, rejected (sum of three searches). Wall: elapsed time per search incl.\ LLM time.}\label{tab:main}
+repeats 0/1/2) and mean resources per search. Val.: selection score. GPU-min: charged GPU time (budget $B=40$).
+F/T/R: failed, truncated, rejections incl.\ proposal failures (sum of three searches). Wall: elapsed time per search incl.\ LLM time.}\label{tab:main}
 \centering\footnotesize
 \setlength{\tabcolsep}{3.2pt}
 \begin{tabular}{@{}lcccccrcccc@{}}
@@ -25,13 +19,13 @@ F/T/R: failed, truncated, rejected (sum of three searches). Wall: elapsed time p
 Method & mean $\pm$ std & repeats 0/1/2 & mAP50 & mAP50-95 & GPU-min & Trials & F/T/R & tokens (k) & min & min \\
 \midrule
 \lr{} (reflection) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & \todo{n} & \todo{x.x} & \todo{xx} \\
+  & .342 $\pm$ .014 & 38.8 & 5.0 & 0/1/0 & 29 & 2.2 & 41 \\
 \lnr{} (ablation) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & \todo{n} & \todo{x.x} & \todo{xx} \\
+  & .318 $\pm$ .004 & 37.8 & 7.0 & 0/0/1 & 26 & 2.3 & 41 \\
 Random search & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & -- & -- & \todo{xx} \\
+  & .328 $\pm$ .020 & 39.4 & 7.7 & 0/2/0 & -- & -- & 39 \\
 TPE & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & -- & -- & \todo{xx} \\
+  & .339 $\pm$ .007 & 39.4 & 6.0 & 0/2/0 & -- & -- & 39 \\
 \midrule
 Ref.\ defaults (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
   & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
@@ -42,12 +36,23 @@ Ref.\ manual (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{
 with $B=40$. Paired differences per repeat: \todo{in the text or as an extra row}.}
 \end{tabular}
 \end{table*}
+Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Test: ranking;
+paired signs; size vs.\ spread.} On validation (descriptive only), \lr{} has the highest mean and is competitive
+with TPE: its paired differences to TPE ($-0.004$/$+0.008$/$+0.006$) and Random
+($-0.023$/$+0.039$/$+0.027$) are inconclusive, with means below the larger SD involved. \lnr{} is consistently below
+TPE ($-0.009$/$-0.024$/$-0.031$, mean $-0.021$, 2.9 TPE SDs), inconclusive against Random and, post hoc, rarely tried
+YOLOv8s-seg (Table~\ref{tab:diag}). Under no effect, a common sign in three repeats has probability
+$2\cdot0.5^3=0.25$ (two-sided). The references show what one fixed
+50-epoch configuration reaches without search and are read by the rule of Section~\ref{sec:analysis}. The
+previous study reported 0.36 (validation, mask) and 0.317 (external frames, box or mask not stated) mAP50-95
+after 50--100 epochs~\cite{aykut2025cilia}; with another split, test set and platform, neither is comparable.
 
 \subsection{Any-Time Behavior}\label{sec:anytime}
 Fig.~\ref{fig:anytime} shows how quickly each method approaches its final selection. A lead of the agents
 mainly within their first trials is more consistent with prior knowledge of reasonable YOLO settings than with
 learning from feedback; a lead that grows later in the search would point to the use of feedback.
-\todo{Observed pattern.}
+Observed: both agents' means trail both baselines at 600\,s; \lr{}'s mean leads from 1340\,s (about
+$+0.01$ from 1600\,s, $+0.003$ at the end), but not in repeat~0.
 
 \begin{figure}[t]
 \centering
@@ -56,8 +61,8 @@ learning from feedback; a lead that grows later in the search would point to the
 \figbox{0.95\columnwidth}{5.8cm}{Any-time curves: best validation mask mAP50-95 so far vs.\ charged GPU time
 (0--2400\,s) for the four methods; step line = mean, band = min--max over repeats (\cd{f1\_anytime}).}
 \caption{Best validation \mapm{} found so far as a function of charged GPU time (step functions on a 10-s grid;
-mean and min--max over three repeats, drawn where all repeats have a score). \todo{One sentence on the
-observed pattern.}}
+mean and min--max over three repeats, drawn where all repeats have a score). Both agents trail at
+600\,s; \lr{} has the highest mean from 1340\,s on.}
 \label{fig:anytime}
 \end{figure}
 
@@ -79,35 +84,41 @@ per repeat; bars mark the means. \todo{One sentence on the observed drop.}}
 \end{figure}
 
 \subsection{Reflection (RQ2) and Agent Diagnostics}\label{sec:diag}
-The paired differences between \lr{} and \lnr{} in Table~\ref{tab:main} \todo{values per repeat} answer RQ2 for
-this setting; a null result is informative too, since the ablation removes only the written lessons.
+The paired differences between \lr{} and \lnr{} in Table~\ref{tab:main} \todo{test values per repeat} answer RQ2 for
+this setting; a null result is informative too, since the ablation removes only the reflection call and its lessons.
 Table~\ref{tab:diag} shows whether reflection changed how the agent decided and how reliable both variants are.
 Invalid actions are well-formed under constrained decoding but unusable; MAE and Spearman's $\rho$ compare each
 prediction $\hat v$ with the achieved $v$; the support labels are the agent's own judgment, not evidence.
-\todo{Key values.}
+On validation, \lr{} is consistently ahead of \lnr{} ($+0.004$/$+0.032$/$+0.037$, mean $+0.024$, 1.8 \lr{}
+SDs). Both stops left budget unused (148.8, 256.8\,GPU-s); post hoc, all repairs were duplicates and 35 of 36
+predictions were too high.
 
 \begin{table}[t]
-\caption{Agent diagnostics per search (mean over three repeats; calibration pooled over all completed trials)}
+\caption{Agent diagnostics per search (mean over three repeats; calibration pooled over all completed trials,
+network share over all trials)}
 \label{tab:diag}
 \centering\footnotesize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{3.1pt}
 \begin{tabular}{@{}lcccc@{}}
 \toprule
 & \lr & \lnr & Random & TPE \\
 \midrule
-Decisions (trials + rejections) & \todo{n} & \todo{n} & \todo{n} & \todo{n} \\
-Invalid actions\,/\,repairs per dec.$^{a}$ & \todo{.xx/.xx} & \todo{.xx/.xx} & -- & -- \\
-Proposal\,/\,reflection failures & \todo{n/n} & \todo{n}/-- & -- & -- \\
-Duplicate proposals$^{b}$ & \todo{n} & \todo{n} & 0 & \todo{n}$^{b}$ \\
-Decisions with \checkconfig{} & \todo{xx\%} & \todo{xx\%} & -- & -- \\
-Prediction MAE\,/\,Spearman $\rho$ & \todo{.xx/.xx} & \todo{.xx/.xx} & -- & -- \\
-Hypothesis supported (y/n/u) & \todo{n/n/n} & -- & -- & -- \\
-Truncated\,/\,reduced-batch trials & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} \\
-LLM seconds per decision$^{a}$ & \todo{xx} & \todo{xx} & -- & -- \\
+Decisions (trials + rejections) & 5.0 & 7.3 & 7.7 & 6.0 \\
+Invalid actions\,/\,repairs per dec.$^{a}$ & .06/.06 & .23/.18 & -- & -- \\
+Proposal\,/\,reflection failures (sum) & 0/0 & 1/-- & -- & -- \\
+Duplicate proposals$^{b}$ (sum) & 1 & 5 & 0 & 3 \\
+Tool calls$^{c}$ (sum) & 9/0/16/1 & 11/0/26/1 & -- & -- \\
+Decisions with \checkconfig{} & 56\% & 42\% & -- & -- \\
+Prediction MAE\,/\,Spearman $\rho$ & .070/$+$.06 & .139/$-$.40 & -- & -- \\
+Hypothesis supported y/n/u (sum) & 10/5/0 & -- & -- & -- \\
+Truncated\,/\,reduced-batch trials & 8\%/0 & 0\%/0 & 9\%/0 & 11\%/0 \\
+LLM seconds per decision$^{a}$ & 25 & 19 & -- & -- \\
+YOLOv8s-seg trials (post hoc) & 47\% & 5\% & 39\% & 61\% \\
 \bottomrule
 \multicolumn{5}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$\lr{}: incl.\ reflection calls; an unusable
-reflection reply counts as invalid. $^{b}$Rejected by the loop; Random never repeats, and TPE's repeats
-(number given) are answered inside the searcher.}
+reflection reply counts as invalid. $^{b}$Agents: duplicate \runtrial{} attempts (post hoc, from the
+transcripts), all caught by the guardrails; TPE: answered inside the searcher. $^{c}$Post hoc: check/curve/run
+attempts/stop.}
 \end{tabular}
 \end{table}
 
@@ -115,18 +126,28 @@ reflection reply counts as invalid. $^{b}$Rejected by the loop; Random never rep
 Table~\ref{tab:trace} reproduces an excerpt of one \lr{} search, chosen by the rule fixed in
 \cd{protocol-v1} (the repeat whose selected validation score is the median of the three), verbatim from the
 log. It shows whether and how a lesson is taken up in the next decision; a single trace illustrates the
-mechanism and is not evidence about the method. \todo{Two sentences
-describing the trace.}
+mechanism and is not evidence about the method. In repeat~1, t02 takes up the lesson ``try default
+augmentation with s/640'' but also cuts the epochs, so the next lesson rests on a $+0.004$ difference that
+mixes both; the selected t03 ignored a ``too long'' flag.
 
 \begin{table}[t]
-\caption{Decision trace of one \lr{} search (repeat \todo{r}), verbatim: plan, outcome and lesson; long
+\caption{Decision trace of one \lr{} search (repeat 1), verbatim: plan, outcome and lesson; long
 entries shortened}\label{tab:trace}
-\centering\footnotesize
-% Put ONLY a tabular here (3-4 rows; columns: trial and configuration | hypothesis and lesson | expected and
-% achieved val. mask mAP50-95). Do not \input the output of cilia_agent.analysis.trace.to_latex as it is: it
-% emits a complete table* with its own caption and label (a float inside this float does not compile) and
-% two p{6.2cm} columns that are too wide for one column.
-\figbox{0.95\columnwidth}{3.2cm}{3--4 rows of one \lr{} search: trial and configuration
-(network/size/epochs/lr0/augmentation), hypothesis, predicted and achieved validation mask mAP50-95
-(truncated trials marked) and the lesson written afterwards, verbatim from \cd{trials.jsonl}.}
+\centering\scriptsize
+% Rows t01-t03 of analysis.trace.render_trace (repeat chosen by the median rule of protocol-v1, Sec. 0.2 item 5);
+% cells cut at word boundaries. H: hypothesis, L: lesson written after the trial. Pred./val.: expected and
+% achieved validation mask mAP50-95 (trunc. = truncated trial).
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}>{\raggedright}p{1.7cm}>{\raggedright}p{5.75cm}>{\raggedleft\arraybackslash}p{0.95cm}@{}}
+\toprule
+Trial, config & Hypothesis (H) and lesson (L) & Pred./val. \\
+\midrule
+t01 s/640/30ep/ lr0.001/heavy & H: \ldots{}to yolov8s-seg@640 with heavy augmentation will raise\ldots{}
+  L: \ldots{}try default augmentation with s/640\ldots{} & .420/.341 \\
+t02 s/640/20ep/ lr0.001/default & H: Switching from `heavy' to `default' augmentation\ldots{}
+  L: \ldots{}`heavy' augmentation is inferior to `default'\ldots{} & .360/.345 \\
+t03 s/640/30ep/ lr0.001/default & H: Increasing epochs from 20 to 30\ldots{}
+  L: \ldots{}provides marginal gain (+0.004 mAP)\ldots{} & .365/.349 trunc. \\
+\bottomrule
+\end{tabular}
 \end{table}

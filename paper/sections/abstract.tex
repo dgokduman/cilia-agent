@@ -9,7 +9,9 @@ search and Optuna's TPE share one loop with the same trainer, budget ledger, pai
 On 996 cilia microscopy frames from 25 recordings, split by recording, each search receives 40 GPU-minutes on
 one Apple M4 Pro and is repeated three times; each selected model is evaluated once on seven held-out recordings
 after all selections were frozen. \todo{Main result: test mask mAP50-95 per method (mean $\pm$ std) and paired
-difference to TPE.} \todo{Effect of reflection; invalid actions per decision; budget overrun.} With three
+difference to TPE.} On validation, the agent with reflection is competitive with TPE (0.342 vs.\ 0.339)
+and the one without is lowest (0.318). \todo{Effect of reflection on test.} Invalid actions per decision: 0.06 and 0.23;
+no budget overrun. With three
 repeats we report effect sizes, not statistical significance.
 \end{abstract}
 
