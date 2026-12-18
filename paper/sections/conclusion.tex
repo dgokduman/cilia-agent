@@ -1,9 +1,11 @@
 % VII Conclusion
 \section{Conclusion}\label{sec:conclusion}
-We built an LLM agent that plans YOLOv8 segmentation trials on cilia microscopy data under a fixed GPU-time
-budget, stating a hypothesis and a numeric prediction before every trial and acting through schema-constrained
-JSON actions with read-only tools and a repair loop, and compared it with random search, TPE and a reflection
-ablation in one shared loop. \todo{RQ1 and RQ2 on test.} On validation, \lr{} was competitive with TPE; both agents
-stayed within budget and repaired only duplicate proposals. Future work should add
-cost-aware multi-fidelity baselines, compare local and hosted multimodal LLMs, and use more recordings, split
-seeds, repeats and datasets, with an exhaustively evaluated grid as an oracle.
+We contribute a pre-registered, budget-matched test of a local LLM planner for YOLOv8 segmentation training on
+cilia microscopy data, with a reflection ablation, random search and TPE in one shared loop and an auditable
+record of every decision. The negative result is the finding: on seven held-out recordings, TPE's selections
+scored highest and beat both agents in all three repeats; the agents, random search and two fixed references
+were indistinguishable; and the validation leads of the agent with reflection over TPE and over the ablation
+did not transfer. Every selection lost 0.11--0.16 from validation to test, and the agents explored narrowly,
+never inspected a learning curve and over-predicted their scores, while staying within budget. Future work
+should add cost-aware multi-fidelity baselines, compare local and hosted multimodal LLMs, and use more
+recordings, split seeds, repeats and datasets, with an exhaustively evaluated grid as an oracle.

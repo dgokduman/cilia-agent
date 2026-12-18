@@ -1,17 +1,17 @@
 \begin{abstract}
 Training settings for segmentation models on small biomedical datasets are usually chosen by hand. We ask
 whether a large language model (LLM) agent chooses them better than classical hyperparameter optimization under
-the same wall-clock GPU budget, and whether written reflections help it. The agent runs on a local open-weight
-model (Qwen3.5-9B via Ollama). Before each YOLOv8 instance-segmentation trial it states a hypothesis and
-predicts the validation score; it acts through schema-constrained JSON actions, with read-only tools for cost
-estimates and learning curves, and one variant writes a lesson after each trial. Both agent variants, random
-search and Optuna's TPE share one loop with the same trainer, budget ledger, paired seeds and selection rule.
-On 996 cilia microscopy frames from 25 recordings, split by recording, each search receives 40 GPU-minutes on
-one Apple M4 Pro and is repeated three times; each selected model is evaluated once on seven held-out recordings
-after all selections were frozen. \todo{Main result: test mask mAP50-95 per method (mean $\pm$ std) and paired
-difference to TPE.} On validation, the agent with reflection is competitive with TPE (0.342 vs.\ 0.339)
-and the one without is lowest (0.318). \todo{Effect of reflection on test.} Invalid actions per decision: 0.06 and 0.23;
-no budget overrun. With three
+the same wall-clock GPU budget, and whether written reflections help it. The agent runs on a local open-weight Qwen3.5-9B; before each
+YOLOv8 instance-segmentation trial it states a hypothesis and predicts the validation score; it acts through schema-constrained JSON actions with read-only tools, and one
+variant writes a lesson after each trial. Both agent variants, random search and Optuna's TPE share one loop
+with the same trainer, budget ledger, paired seeds and selection rule. On 996 cilia microscopy frames from 25
+recordings, split by recording, each search receives 40 GPU-minutes on one Apple M4 Pro and is repeated three
+times; under a pre-registered protocol, each selected model was evaluated once on seven held-out recordings
+after all selections were frozen. The result is negative. TPE's selections scored highest (test mask mAP50-95
+$0.218\pm0.013$) and beat both agents in all three repeats (mean paired differences $-0.024$ with and $-0.026$
+without reflection); the agents ($0.193$, $0.192$), random search ($0.192$) and two fixed 50-epoch references
+($0.199$, $0.192$) were indistinguishable. The validation leads of the agent with reflection over TPE
+($+0.003$) and the ablation ($+0.024$) did not transfer; every selection lost 0.11--0.16 on test. The agents never inspected a learning curve, and 35 of 36 score predictions were too high. With three
 repeats we report effect sizes, not statistical significance.
 \end{abstract}
 

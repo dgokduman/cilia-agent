@@ -1,6 +1,6 @@
-% V Results. Every number is a placeholder until the frozen test evaluation (tag results-v1).
-% Tables/figures come from scripts/make_figures.py: results/main_v1/tables/*.tex and results/main_v1/figures/*.pdf.
-% The interpretation sentences below were written before the results and must not be bent to fit them.
+% V Results. Numbers from the frozen test evaluation (tag results-v1): results/main_v1/test_results.jsonl,
+% selections.json and tables/*.csv; sensitivity subset: results/sensitivity_clean_test/main_v1/.
+% Figures: results/main_v1/figures/*.pdf (scripts/make_figures.py). Post hoc analyses are labelled as such.
 \section{Results}\label{sec:results}
 
 \subsection{Main Comparison (RQ1)}\label{sec:main}
@@ -18,80 +18,90 @@ F/T/R: failed, truncated, rejections incl.\ proposal failures (sum of three sear
 \cmidrule(lr){2-3}\cmidrule(lr){9-10}
 Method & mean $\pm$ std & repeats 0/1/2 & mAP50 & mAP50-95 & GPU-min & Trials & F/T/R & tokens (k) & min & min \\
 \midrule
-\lr{} (reflection) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+\lr{} (reflection) & .193 $\pm$ .016 & .177/.209/.194 & .589 $\pm$ .026
   & .342 $\pm$ .014 & 38.8 & 5.0 & 0/1/0 & 29 & 2.2 & 41 \\
-\lnr{} (ablation) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+\lnr{} (ablation) & .192 $\pm$ .010 & .193/.182/.201 & .591 $\pm$ .040
   & .318 $\pm$ .004 & 37.8 & 7.0 & 0/0/1 & 26 & 2.3 & 41 \\
-Random search & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+Random search & .192 $\pm$ .011 & .204/.184/.187 & .576 $\pm$ .030
   & .328 $\pm$ .020 & 39.4 & 7.7 & 0/2/0 & -- & -- & 39 \\
-TPE & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+TPE & \textbf{.218 $\pm$ .013} & .209/.212/.233 & .624 $\pm$ .047
   & .339 $\pm$ .007 & 39.4 & 6.0 & 0/2/0 & -- & -- & 39 \\
 \midrule
-Ref.\ defaults (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
-Ref.\ manual (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
-  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
+Ref.\ defaults (3 seeds) & .199 $\pm$ .019 & .205/.177/.213 & .607 $\pm$ .034
+  & .327 $\pm$ .004 & 23.3$^{a}$ & 3 & 0/--/-- & -- & -- & -- \\
+Ref.\ manual (3 seeds) & .192 $\pm$ .011 & .205/.184/.188 & .609 $\pm$ .049
+  & .328 $\pm$ .016 & 22.4$^{a}$ & 3 & 0/--/-- & -- & -- & -- \\
 \bottomrule
 \multicolumn{11}{@{}l}{\scriptsize $^{a}$GPU-min per seed (one 50-epoch run), not part of any budget; compare
-with $B=40$. Paired differences per repeat: \todo{in the text or as an extra row}.}
+with $B=40$. Paired differences: Table~\ref{tab:paired}.}
 \end{tabular}
 \end{table*}
-Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Test: ranking;
-paired signs; size vs.\ spread.} On validation (descriptive only), \lr{} has the highest mean and is competitive
-with TPE: its paired differences to TPE ($-0.004$/$+0.008$/$+0.006$) and Random
-($-0.023$/$+0.039$/$+0.027$) are inconclusive, with means below the larger SD involved. \lnr{} is consistently below
-TPE ($-0.009$/$-0.024$/$-0.031$, mean $-0.021$, 2.9 TPE SDs), inconclusive against Random and, post hoc, rarely tried
-YOLOv8s-seg (Table~\ref{tab:diag}). Under no effect, a common sign in three repeats has probability
-$2\cdot0.5^3=0.25$ (two-sided). The references show what one fixed
-50-epoch configuration reaches without search and are read by the rule of Section~\ref{sec:analysis}. The
-previous study reported 0.36 (validation, mask) and 0.317 (external frames, box or mask not stated) mAP50-95
-after 50--100 epochs~\cite{aykut2025cilia}; with another split, test set and platform, neither is comparable.
+Tables~\ref{tab:main} and~\ref{tab:paired} give the test scores and the pre-registered paired differences. TPE's selections scored highest on the held-out recordings and
+were ahead of both agents in every repeat (means $-0.024$ and $-0.026$, 1.5--2.6 SDs of the methods involved),
+so H1b and H1d are consistent differences, against the hypothesized direction. H1a and H1c are inconclusive:
+both agents' means lie within 0.002 of Random, with mixed signs. Post hoc, TPE was also ahead of Random in every
+repeat. The references, one 50-epoch training of about 23 GPU-min each, scored as high as the agents and
+Random and below TPE; they did not beat the searches. TPE also has the highest test mask mAP50. On validation (descriptive), \lr{} had the highest mean,
+$+0.003$ over TPE, and \lnr{} the lowest. The previous study's 0.36 (validation) and 0.317 (external frames)~\cite{aykut2025cilia}
+are not comparable (other split and test set).
+
+\emph{Sensitivity analysis} (declared before the test evaluation, Section~\ref{sec:data}). On the 120 test
+frames without near-copies, all means are lower (0.156--0.186), TPE again has the highest and \lr{} stays below
+TPE in every repeat; H1c becomes consistent in favor of \lnr{} (by 0.001 in repeat~0), H1d inconclusive
+(Table~\ref{tab:paired}).
+
+\begin{table}[t]
+\caption{Paired test differences per repeat (mask mAP50-95). cons.: same sign in all three repeats; inc.:
+inconclusive (Section~\ref{sec:analysis}). Val.: mean paired difference of the selection scores (descriptive).
+Subset: 120 test frames without near-copies (sensitivity analysis)}\label{tab:paired}
+\centering\scriptsize
+\setlength{\tabcolsep}{2.1pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+& & \multicolumn{3}{c}{Test, 200 frames (confirmatory)} & & \multicolumn{2}{c}{Subset} \\
+\cmidrule(lr){3-5}\cmidrule(l){7-8}
+& Difference & r0/r1/r2 & mean & verdict & Val. & mean & verdict \\
+\midrule
+H1a & \lr{}$-$Random & $-$.027/$+$.025/$+$.007 & $+$.002 & inc. & $+$.014 & $+$.007 & inc. \\
+H1b & \lr{}$-$TPE & $-$.032/$-$.003/$-$.039 & $-$.024 & cons. & $+$.003 & $-$.023 & cons. \\
+H1c & \lnr{}$-$Random & $-$.011/$-$.003/$+$.014 & $+$.000 & inc. & $-$.010 & $+$.019 & cons. \\
+H1d & \lnr{}$-$TPE & $-$.016/$-$.030/$-$.031 & $-$.026 & cons. & $-$.021 & $-$.011 & inc. \\
+H2 & \lr{}$-$\lnr{} & $-$.016/$+$.027/$-$.007 & $+$.001 & inc. & $+$.024 & $-$.013 & inc. \\
+\midrule
+\multicolumn{2}{@{}l}{Post hoc: TPE$-$Random} & $+$.004/$+$.028/$+$.046 & $+$.026 & cons. & $+$.011 & $+$.030
+  & inc. \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Any-Time Behavior}\label{sec:anytime}
-Fig.~\ref{fig:anytime} shows how quickly each method approaches its final selection. A lead of the agents
-mainly within their first trials is more consistent with prior knowledge of reasonable YOLO settings than with
-learning from feedback; a lead that grows later in the search would point to the use of feedback.
-Observed: both agents' means trail both baselines at 600\,s; \lr{}'s mean leads from 1340\,s (about
-$+0.01$ from 1600\,s, $+0.003$ at the end), but not in repeat~0.
+Fig.~\ref{fig:anytime} shows the best validation score over GPU time. An early agent lead would fit prior
+knowledge of YOLO settings, a growing one the use of feedback. Both agents' means trail both baselines at
+600\,s; \lr{}'s mean leads from 1340\,s (about $+0.01$ from 1600\,s, $+0.003$ at the end), but not in
+repeat~0, and this lead did not carry over to test.
 
 \begin{figure}[t]
 \centering
-% replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f1_anytime.pdf}
-% placeholder height = the plotted size (eval/plots.py: 3.5 x 2.4 in at \columnwidth), so page counts are real
-\figbox{0.95\columnwidth}{5.8cm}{Any-time curves: best validation mask mAP50-95 so far vs.\ charged GPU time
-(0--2400\,s) for the four methods; step line = mean, band = min--max over repeats (\cd{f1\_anytime}).}
-\caption{Best validation \mapm{} found so far as a function of charged GPU time (step functions on a 10-s grid;
-mean and min--max over three repeats, drawn where all repeats have a score). Both agents trail at
-600\,s; \lr{} has the highest mean from 1340\,s on.}
+\includegraphics[width=0.86\columnwidth]{../results/main_v1/figures/f1_anytime.pdf}
+\caption{Best validation \mapm{} found so far vs.\ charged GPU time (10-s grid; mean and min--max over three
+repeats, drawn where all repeats have a score).}
 \label{fig:anytime}
 \end{figure}
 
 \subsection{Validation Versus Test}\label{sec:valtest}
-Fig.~\ref{fig:valtest} compares the validation and test scores of each selected model. The maximum of several
-noisy validation scores is optimistic, more so with more trials and only seven validation recordings, so a drop
-to test reflects selection optimism or differences between the held-out recordings; differences between
-methods in this drop matter more than its size. \todo{Observed drop per method.}
+Fig.~\ref{fig:valtest} pairs the validation and test score of each selected model. Every selection lost
+0.11--0.16 (mean 0.121 for TPE to 0.149 for \lr{}), and the references, whose single trial involves no
+selection across trials, lost as much (0.128, 0.136). Post hoc, most of the drop is thus a difference between
+the validation and the test recordings rather than selection optimism; it exceeds every difference between mean validation scores (at most 0.024) several times, and the rank
+correlation between validation and test over the 18 selections is only 0.42.
 
 \begin{figure}[t]
 \centering
-% replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f2_val_vs_test.pdf}
-% placeholder height = the plotted size (eval/plots.py: 3.5 x 2.5 in at \columnwidth)
-\figbox{0.95\columnwidth}{6.0cm}{Per method and reference: validation (open) and test (filled) mask
-mAP50-95 of the selected model, one connected pair per repeat; bars = means (\cd{f2\_val\_vs\_test}).}
-\caption{Validation (open) and test (filled) \mapm{} of the selected model of each search, one connected pair
-per repeat; bars mark the means. \todo{One sentence on the observed drop.}}
+\includegraphics[width=0.86\columnwidth]{../results/main_v1/figures/f2_val_vs_test.pdf}
+\caption{Validation (open) and test (filled) \mapm{} of the selected model of each search and reference, one
+connected pair per repeat; bars mark the means. Every selection loses 0.11--0.16.}
 \label{fig:valtest}
 \end{figure}
-
-\subsection{Reflection (RQ2) and Agent Diagnostics}\label{sec:diag}
-The paired differences between \lr{} and \lnr{} in Table~\ref{tab:main} \todo{test values per repeat} answer RQ2 for
-this setting; a null result is informative too, since the ablation removes only the reflection call and its lessons.
-Table~\ref{tab:diag} shows whether reflection changed how the agent decided and how reliable both variants are.
-Invalid actions are well-formed under constrained decoding but unusable; MAE and Spearman's $\rho$ compare each
-prediction $\hat v$ with the achieved $v$; the support labels are the agent's own judgment, not evidence.
-On validation, \lr{} is consistently ahead of \lnr{} ($+0.004$/$+0.032$/$+0.037$, mean $+0.024$, 1.8 \lr{}
-SDs). Both stops left budget unused (148.8, 256.8\,GPU-s); post hoc, all repairs were duplicates and 35 of 36
-predictions were too high.
 
 \begin{table}[t]
 \caption{Agent diagnostics per search (mean over three repeats; calibration pooled over all completed trials,
@@ -122,13 +132,23 @@ attempts/stop.}
 \end{tabular}
 \end{table}
 
+\subsection{Reflection (RQ2) and Agent Diagnostics}\label{sec:diag}
+On test, H2 is inconclusive ($-0.016$/$+0.027$/$-0.007$), although \lr{} was ahead on validation in every
+repeat ($+0.004$/$+0.032$/$+0.037$, mean $+0.024$). With reflection the agent tried YOLOv8s-seg more often
+(Table~\ref{tab:diag}) and scored higher on validation, but its selections did not score higher on test; as the
+ablation removes only the reflection call and its lessons, this null result is informative. In
+Table~\ref{tab:diag}, invalid actions are well-formed but unusable; support labels are the agent's own
+judgment. Post hoc, neither agent ever called \getcurve, the only tool whose answer is not already in the
+prompt, all repairs were duplicate \runtrial{} attempts, 35 of 36 predictions were too high, and the previous
+trial's score would have predicted better (MAE .030 and .019 vs.\ .043 and .127 for \lr{} and \lnr{} on the same
+11 and 18 trials). Both stops left budget unused (148.8, 256.8\,GPU-s).
+
 \subsection{Decision Trace}\label{sec:trace}
 Table~\ref{tab:trace} reproduces an excerpt of one \lr{} search, chosen by the rule fixed in
 \cd{protocol-v1} (the repeat whose selected validation score is the median of the three), verbatim from the
-log. It shows whether and how a lesson is taken up in the next decision; a single trace illustrates the
-mechanism and is not evidence about the method. In repeat~1, t02 takes up the lesson ``try default
-augmentation with s/640'' but also cuts the epochs, so the next lesson rests on a $+0.004$ difference that
-mixes both; the selected t03 ignored a ``too long'' flag.
+log; it illustrates the mechanism and is not evidence. In repeat~1, t02 takes up the lesson ``try default
+augmentation with s/640'' but also cuts the epochs, so the next lesson rests on a $+0.004$ difference that mixes
+both; the selected t03 ignored a ``too long'' flag.
 
 \begin{table}[t]
 \caption{Decision trace of one \lr{} search (repeat 1), verbatim: plan, outcome and lesson; long
