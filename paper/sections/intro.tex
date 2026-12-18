@@ -1,46 +1,42 @@
 % I Introduction (owner of this file: intro/related-work agent). Every claim about a cited work was checked
 % against its abstract or full text; see refs.bib for the source of each entry.
+% [aykut2025cilia] is by T. Z. Aykut and I. Kilic: never call it "our" study.
 \section{Introduction}\label{sec:intro}
 
-Motile cilia on the respiratory epithelium move mucus out of the airways, and defects of cilia cause a
-growing group of disorders known as ciliopathies~\cite{reiter2017ciliopathies}. Ciliary motion defects are
-assessed by examining videos of nasal or bronchial biopsies, and this visual assessment is subjective and
-error-prone~\cite{quinn2015cilia}. Manual cilia masks are costly~\cite{vaezi2024cilia}, so datasets are small,
-and training settings (network size, input resolution, schedule, learning rate, augmentation) are fixed in
-advance, by hand~\cite{aykut2025cilia} or by expert rules~\cite{isensee2021nnunet}, and reported for a single
+Motile cilia on the respiratory epithelium move mucus out of the airways, and their defects cause a growing
+group of disorders, the ciliopathies~\cite{reiter2017ciliopathies}. Ciliary motion is assessed visually in
+videos of nasal or bronchial biopsies, a subjective and error-prone task~\cite{quinn2015cilia}. Manual cilia
+masks are costly~\cite{vaezi2024cilia}, so datasets are small, and training settings are fixed in advance, by
+hand~\cite{aykut2025cilia} or by expert rules~\cite{isensee2021nnunet}, and reported for a single
 configuration~\cite{vaezi2024cilia}.
 
-An earlier study by the first author~\cite{aykut2025cilia} is the starting point of this work. It annotated
-cilia with polygons on 996 frames sampled from microscopy videos, trained YOLO instance-segmentation
-models~\cite{jocher2023yolov8} in five experiments and evaluated the selected YOLOv8s-seg model once on frames
-from independent videos. The study showed that the task can be learned, but leaves three questions open. First,
-several experiments changed more than one factor at a time (a larger network together with layer freezing; a
-different architecture together with stronger augmentation), so the effect of each choice cannot be separated.
-Second, each setting comes from a single training run, so differences cannot be compared with run-to-run
-variation~\cite{bouthillier2021variance}. Third, the report does not state that the 796/200
-training/validation split was grouped by video; frames of one video may fall on both sides, which can make
-validation scores optimistic~\cite{kapoor2023leakage}. Common in a first study with little compute, these
-limitations leave open how a fixed amount of GPU time is best spent on such data.
+A previous study by the first author and a colleague~\cite{aykut2025cilia} is our starting point. It annotated
+cilia with polygons on 996 frames from microscopy videos, trained YOLO instance-segmentation
+models~\cite{jocher2023yolov8} in five experiments and selected a YOLOv8s-seg model. It showed that the task can
+be learned but left three questions open. Several experiments changed more than one factor at a time (a larger
+network with layer freezing; another architecture with stronger augmentation), so the effect of each choice
+cannot be separated. Each setting comes from a single run, so differences cannot be compared with run-to-run
+variation~\cite{bouthillier2021variance}. And the report does not state that its 796/200 training/validation
+split was grouped by video; frames of one recording may fall on both sides, which can make validation scores
+optimistic~\cite{kapoor2023leakage}. How a fixed amount of GPU time is best spent on such data thus remains open.
 
-Classical hyperparameter optimization (HPO) answers this with random search~\cite{bergstra2012random} or
-model-based methods such as the Tree-structured Parzen Estimator (TPE)~\cite{bergstra2011tpe,akiba2019optuna}.
-LLMs can add something these methods lack: they can read a description of the task, state why a configuration
-should help and revise that reasoning after the outcome~\cite{yao2023react,shinn2023reflexion}. LLM-based HPO
-has been reported to be competitive with few trials~\cite{zhang2023llmhpo,liu2024llambo,liu2025agenthpo}, but
-mostly on public benchmarks, with proprietary models and with budgets counted in trials
-(Section~\ref{sec:related}). We ask two research questions. \emph{RQ1:} Under the same wall-clock GPU budget,
-does an LLM agent that plans every training run with an explicit hypothesis select better cilia segmentation
-models than random search and TPE? \emph{RQ2:} Do written reflections on past trials improve the agent beyond
-what its numeric trial history already provides? Our contributions are:
+Hyperparameter optimization (HPO) answers this with random search~\cite{bergstra2012random} or model-based
+methods such as the Tree-structured Parzen Estimator (TPE)~\cite{bergstra2011tpe,akiba2019optuna}. LLMs can
+also read a task description, state why a configuration should help and revise that reasoning after the
+outcome~\cite{yao2023react,shinn2023reflexion}. LLM-based HPO has been
+reported to be competitive with few trials~\cite{zhang2023llmhpo,liu2024llambo,liu2025agenthpo}, but mostly on
+public benchmarks, with proprietary models and with budgets counted in trials (Section~\ref{sec:related}). We
+ask two research questions. \emph{RQ1:} Under the same wall-clock GPU budget, does an LLM agent that plans every
+training run with an explicit hypothesis select better cilia segmentation models than random search and TPE?
+\emph{RQ2:} Do written reflections on past trials improve the agent beyond what its numeric trial history
+already provides? Our contributions are:
 \begin{itemize}
-\item \emph{An LLM agent for budgeted training decisions} (Fig.~\ref{fig:arch}): a locally served open-weight
-  model (Qwen3.5-9B~\cite{qwen35} via Ollama~\cite{ollama}) acts in a ReAct-style loop through four
-  schema-constrained JSON actions (check a configuration's validity and cost, inspect a learning curve, train,
-  stop), and
-  every trial carries a hypothesis and a numeric prediction of its validation \mapm.
-\item \emph{A controlled comparison} with random search, TPE and a reflection ablation, run in one shared loop
-  with one trainer, one GPU-time ledger, paired seeds, a protocol fixed before the main runs and a single test
-  evaluation after all selections are frozen.
-\item \emph{Open-source code} (AGPL-3.0) with a synthetic trainer and a scripted stand-in for the LLM, so that
-  the whole pipeline can be rerun without patient data.
+\item \emph{An LLM agent for budgeted training decisions} (Fig.~\ref{fig:arch}): a local open-weight model
+  (Qwen3.5-9B~\cite{qwen35} via Ollama~\cite{ollama}) acts through four schema-constrained JSON actions
+  (check a configuration, inspect a learning curve, train, stop) and states a hypothesis and a numeric
+  prediction of the validation \mapm{} before every trial.
+\item \emph{A controlled comparison} with random search, TPE and a reflection ablation in one shared loop with
+  one trainer, one GPU-time ledger, paired seeds, a pre-registered protocol and a single test evaluation on
+  held-out recordings after all selections are frozen. The code (AGPL-3.0) includes a synthetic trainer and a
+  scripted LLM stand-in, so the pipeline can be rerun without patient data.
 \end{itemize}
