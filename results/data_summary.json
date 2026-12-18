@@ -1,0 +1,66 @@
+{
+  "schema": "data_summary/1",
+  "source_format": "supervisely",
+  "class_names": {
+    "0": "cilia"
+  },
+  "split_by": "source video (group)",
+  "group_by": "regex",
+  "group_regex": "^(?P<group>.+?)(?:[\\s_-]*[A-Za-z]*\\d+_frame(?:_\\d+)?|_[^\\W\\d_]*\\d+_varyasyon(?:_\\d+)?)$",
+  "seed": 2,
+  "test_source": "held_out_groups",
+  "test_frac_target": 0.2,
+  "test_frac_actual": 0.2008,
+  "val_frac_target": 0.2,
+  "val_frac_of": "all frames (train+val+test)",
+  "val_frac_actual": 0.2008,
+  "frame_fractions": {
+    "train": 0.5984,
+    "val": 0.2008,
+    "test": 0.2008
+  },
+  "recordings_per_split": {
+    "train": 11,
+    "val": 7,
+    "test": 7
+  },
+  "splits": {
+    "train": {
+      "frames": 596,
+      "groups": 11,
+      "instances": 1005,
+      "empty_frames": 14,
+      "image_sizes": {
+        "720x480": 596
+      }
+    },
+    "val": {
+      "frames": 200,
+      "groups": 7,
+      "instances": 399,
+      "empty_frames": 6,
+      "image_sizes": {
+        "720x480": 200
+      }
+    },
+    "test": {
+      "frames": 200,
+      "groups": 7,
+      "instances": 350,
+      "empty_frames": 0,
+      "image_sizes": {
+        "720x480": 200
+      }
+    }
+  },
+  "test_groups_also_in_train_val": 0,
+  "test_overlap_allowed": false,
+  "split_file": "splits/split_v1.csv",
+  "split_file_sha256": "28b9e1b2f8f59af9b4dffe77eccc1699f119ba15c7b112a47b836dda151d9e7b",
+  "conversion": {
+    "hardlinked": 996,
+    "polygon_holes_ignored": 14,
+    "polygons_from_polygon": 1754
+  },
+  "warnings": []
+}

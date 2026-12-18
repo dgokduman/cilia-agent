@@ -1,7 +1,7 @@
 # Main experimental campaign (pre-registered in docs/PROTOCOL.md before the main runs).
 # Every run of a campaign must match campaigns/<campaign_id>/campaign_fingerprint.json (written by its first
-# run: trainer, device, dataset_id, data content hash, config hashes, seeds, budget, LLM settings, git sha,
-# code hash). The real campaign (this campaign_id) only starts runs from a clean git tree.
+# run: trainer, device, dataset_id, data content hash, config hashes, seeds, budget, LLM settings, code
+# hash; the git sha is recorded for information). The real campaign (this campaign_id) only starts runs from a clean git tree.
 campaign_id: main_v1
 # Which dataset CILIA_DATA_YAML points at (recorded in every manifest and in the campaign fingerprint):
 #   cilia_v1    the cilia frames (main dataset; private patient data, outside the repository)
@@ -10,8 +10,8 @@ campaign_id: main_v1
 dataset_id: cilia_v1
 methods: [llm_reflection, tpe, llm_no_reflection, random]   # block order for repeat 0; rotated by 1 per repeat
 repeats: 3
-budget_gpu_seconds: 1800        # 30 GPU-minutes per search
-min_trial_seconds: 90           # overwritten from pilot: cost of the cheapest config
+budget_gpu_seconds: 2400        # 40 GPU-minutes per search (calibrated on the cilia pilot, M4 Pro MPS: ~6 Random trials)
+min_trial_seconds: 130          # pilot: cheapest config n/512/10ep ~116 s + soft-stop reserve
 hard_kill_margin_seconds: 60
 seed_base: 1000                 # trial seed = seed_base*(repeat+1) + trial_index ; sampler seed = seed_base*(repeat+1)
 trainer: ultralytics            # 'mock' for development / viva demo
@@ -46,4 +46,4 @@ llm:
   #    dense objects."
   task_description: >-
     You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a small
-    single-class microscopy dataset of thin cilia structures (grayscale video frames).
+    single-class microscopy dataset of thin cilia structures (colour video frames, 720x480 px).

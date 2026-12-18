@@ -33,7 +33,7 @@ FIXED_BATCH = 16  # keep in sync with configs/fixed_train_args.yaml (batch)
 # for the public BBBC038v1 fallback. It must be one or two plain sentences without paths or file names.
 DEFAULT_TASK_DESCRIPTION = (
     "You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a small "
-    "single-class microscopy dataset of thin cilia structures (grayscale video frames)."
+    "single-class microscopy dataset of thin cilia structures (colour video frames, 720x480 px)."
 )
 ROLE_PREFIX = "You are an experiment-planning agent."
 GOAL = (

@@ -31,14 +31,14 @@ disagreement is logged as a deviation.
 
 | # | Item | Decision |
 |---|---|---|
-| 1 | **Search space, budget and `min_trial_seconds`, calibrated from the cilia pilot on the Mac.** Run `scripts/pilot_costs.py` on the converted cilia data. The 108-cell grid (Section 4) and B = 1800 GPU-s were sized for an RTX 5070, and MPS is likely slower. Using the measured costs, check that each search still has room for several trials, and that the most expensive configuration fits the budget at all. Otherwise change the grid or the budget. Then copy the printed `min_trial_seconds` into `configs/campaign.yaml` (placeholder now: 90 s) and commit `results/pilot_costs.json`. | `<fill in>` |
-| 2 | **`dataset_id`.** `cilia_v1` (set in `configs/campaign.yaml`), confirmed once the labels from the earlier study are converted: counts in `results/data_summary.json`, data content hash from `check_env.py`. If the labels are not ready in time: `bbbc038_v1`, together with the BBBC038 `llm.task_description` from the comment in `campaign.yaml`, a new pilot, Section 3.2 as the main dataset, and the paper. | `<fill in>` |
-| 3 | **References: epochs and seeds.** Now 50 epochs, seeds 0, 1, 2 and a cap of 3 h per training (Section 8). With the pilot's seconds per epoch for `yolov8s-seg@640`, check that the 6 trainings fit into the available nights and stay below the cap. Otherwise reduce the epochs or the seeds. | `<fill in>` |
-| 4 | `batch`: 16, or 8 if the pilot reports an out-of-memory error or a reduced batch. Keep `prompts.FIXED_BATCH` in sync. The same batch is used for the re-validation and the test evaluation. (`workers` has no effect on MPS.) | `<fill in>` |
-| 5 | Rule for the decision trace shown in the paper (Section 12) | `<fill in>` |
-| 6 | `ref_manual`: was the original `args.yaml` of the earlier study found? If yes, use it and drop "approximate reconstruction". | `<fill in>` |
-| 7 | First commit: the repository has no commit yet, and `main_v1` refuses to start on an uncommitted tree. Commit code, configs, docs and `results/pilot_costs.json`, then tag. | `<fill in>` |
-| 8 | sha256 of the split file and the date and time of the `protocol-v1` tag | `<fill in>` |
+| 1 | **Search space, budget and `min_trial_seconds`, calibrated from the cilia pilot on the Mac.** Run `scripts/pilot_costs.py` on the converted cilia data. The 108-cell grid (Section 4) and B = 1800 GPU-s were sized for an RTX 5070, and MPS is likely slower. Using the measured costs, check that each search still has room for several trials, and that the most expensive configuration fits the budget at all. Otherwise change the grid or the budget. Then copy the printed `min_trial_seconds` into `configs/campaign.yaml` (placeholder now: 90 s) and commit `results/pilot_costs.json`. | Grid unchanged (108 cells, Section 4). Cilia pilot on the M4 Pro (MPS, 596 train frames, `default` profile, 3 epochs): seconds per epoch n@512 11.16, n@640 17.06, s@512 19.16, s@640 27.91; overhead 4.5 s; cheapest config ~116 s, most expensive ~842 s. **B = 2400 GPU-s per search** (40 min; simulated E[Random trials] ~6), **`min_trial_seconds` = 130** (cheapest config + soft-stop reserve). `results/pilot_costs.json` sha256 `0b0e463d78c68975e8fb5acaac42cdbbdbdbbf3c5d4e5f17b79aeca8792fa026`. Decided 2026-12-18 (Dogukan, approved in chat). |
+| 2 | **`dataset_id`.** `cilia_v1` (set in `configs/campaign.yaml`), confirmed once the labels from the earlier study are converted: counts in `results/data_summary.json`, data content hash from `check_env.py`. If the labels are not ready in time: `bbbc038_v1`, together with the BBBC038 `llm.task_description` from the comment in `campaign.yaml`, a new pilot, Section 3.2 as the main dataset, and the paper. | **`cilia_v1`.** Supervisely export of the earlier study: 996 frames (720x480, colour), 1754 polygons of class `cilia`, 20 empty frames, **25 source recordings** (3-second clips, 4 frames per clip). The external test set of the earlier study is not labelled, so the fallback of Section 3.1 is used: `--test-frac 0.2 --val-frac 0.2`. Seed 2 = the lowest of seeds 0-4 closest to 60/20/20 frames with >= 4 recordings in val and test (chosen on split counts only, before any training). Split: train 596 frames / 11 recordings / 1005 instances; val 200 / 7 / 399; test 200 / 7 / 350. |
+| 3 | **References: epochs and seeds.** Now 50 epochs, seeds 0, 1, 2 and a cap of 3 h per training (Section 8). With the pilot's seconds per epoch for `yolov8s-seg@640`, check that the 6 trainings fit into the available nights and stay below the cap. Otherwise reduce the epochs or the seeds. | Unchanged: 50 epochs, seeds 0, 1, 2, 3 h cap. Pilot estimate ~23 min (`ref_defaults`) and ~19 min (`ref_manual`) per training, ~2.1 h for all six; they run right after the main campaign on the same machine. |
+| 4 | `batch`: 16, or 8 if the pilot reports an out-of-memory error or a reduced batch. Keep `prompts.FIXED_BATCH` in sync. The same batch is used for the re-validation and the test evaluation. (`workers` has no effect on MPS.) | `batch: 16`. The pilot reported effective batch 16 for all four model@imgsz pairs (no OOM, no reduction). |
+| 5 | Rule for the decision trace shown in the paper (Section 12) | The `llm_reflection` repeat whose selected validation mask mAP50-95 is the median of the three repeats (ties: lower repeat index). |
+| 6 | `ref_manual`: was the original `args.yaml` of the earlier study found? If yes, use it and drop "approximate reconstruction". | Not found. `ref_manual` stays an approximate reconstruction (YOLOv8s-seg, AdamW, 640 px, light augmentation, lr0 0.001, 50 epochs). |
+| 7 | First commit: the repository has no commit yet, and `main_v1` refuses to start on an uncommitted tree. Commit code, configs, docs and `results/pilot_costs.json`, then tag. | Done: code, configs, docs and `results/pilot_costs.json` are committed before the tag. |
+| 8 | sha256 of the split file and the date and time of the `protocol-v1` tag | Split file sha256 `28b9e1b2f8f59af9b4dffe77eccc1699f119ba15c7b112a47b836dda151d9e7b`. Tag date/time: see `git show protocol-v1`. |
 
 ## 1. Research questions
 
@@ -95,14 +95,24 @@ outside the repository:
 
 **Split.** Frames are assigned to train and validation by source video:
 
-- whole videos go to one side, by a seeded greedy rule with `--seed 0` and `--val-frac 0.2`;
+- whole recordings go to one side, by a seeded greedy rule (`--seed 2`, Section 0.2, item 2);
+- the recording id is the file-name prefix before the clip/frame suffix (group regex in `results/data_summary.json`);
 - frames whose video cannot be identified are an error, not single-frame groups;
 - `prepare_data.py dedup` counts 64-bit perceptual-hash near-copies across the splits.
 
-**Test set.** The test set is the independent external set of the earlier study, with frames from other
-videos that were labelled only for evaluation. It is converted with `--test-src` into `data_test.yaml`. A
+**Test set.** Planned: the independent external set of the earlier study, with frames from other videos
+labelled only for evaluation. **Used: the fallback below**, because that external set turned out to be
+unlabelled (Section 0.2, item 2). It is converted with `--test-src` into `data_test.yaml`. A
 test video that also occurs in train/val is an error unless `--allow-test-overlap` is given, in which case it
 is recorded in the summary.
+
+**Fallback without the external set.** `convert --test-frac 0.2` (instead of `--test-src`) holds out whole
+source recordings of `--src` as the test split before the train/val split: seeded greedy selection with a
+local search, closest to 20% of the frames first and, among equally close choices, closest to 20% of the
+instances. `--val-frac` is then a fraction of all frames, so `--test-frac 0.2 --val-frac 0.2` gives about
+60/20/20. The test split is written to `data_test.yaml` exactly as with `--test-src`. The split file and
+`results/data_summary.json` record `test_source` (`held_out_groups` or `external`) and, per split, the
+frames, recordings, instances and empty frames.
 
 **Records.** Counts go to `results/data_summary.json`. The split file (`splits/split_v1.csv`, hashed ids,
 git-ignored) is identified by its sha256 (Section 0.2, item 8).
@@ -243,7 +253,7 @@ frames are grayscale. The profiles stay the same if BBBC038v1 is used.
 
 `core/budget.py`, `core/runner.py`, `trainers/`, `campaign.py`:
 
-1. **Budget.** B = **1800 GPU-seconds per search** (subject to Section 0.2, item 1). A trial's cost is the
+1. **Budget.** B = **2400 GPU-seconds per search** (Section 0.2, item 1). A trial's cost is the
    wall-clock time that the parent process measures from spawning the training subprocess to its exit. That
    covers start-up, dataset checks, training, per-epoch validation, the re-validation of `best.pt` and
    teardown.

@@ -3,7 +3,7 @@
 DSAI 582 course project by Tarık Ziya Aykut and Doğukan Gökduman.
 
 A single LLM agent plans YOLOv8-seg training trials for cilia instance segmentation in microscopy video
-frames, under a fixed GPU-time budget of 1800 GPU-seconds per search. The model is local: `qwen3.5:9b-q4_K_M`,
+frames, under a fixed GPU-time budget of 2400 GPU-seconds per search. The model is local: `qwen3.5:9b-q4_K_M`,
 served by Ollama with fixed weights and thinking switched off. Before each trial the agent states a
 hypothesis, the effect it expects and a numeric prediction of the validation mask mAP50-95. After the trial,
 the `llm_reflection` variant writes a short lesson into a small memory. The agent is compared with three
@@ -40,7 +40,7 @@ flowchart TB
         direction TB
         PROPOSE["searcher.propose(history, budget snapshot)"]
         VALID{"in the grid and<br/>not trained yet?"}
-        LEDGER[("Budget ledger<br/>1800 GPU-s per search<br/>grant = whole remainder<br/>failed trials charged<br/>LLM time not charged")]
+        LEDGER[("Budget ledger<br/>2400 GPU-s per search<br/>grant = whole remainder<br/>failed trials charged<br/>LLM time not charged")]
         TRAIN["Trainer: one Ultralytics YOLOv8-seg subprocess per trial (MPS)<br/>GPU guard: waits until Ollama has unloaded the model<br/>soft stop at an epoch end before the grant runs out<br/>hard kill at grant + 60 s<br/>score = validate_weights(best.pt, split val)"]
         OBSERVE["searcher.observe(trial record)"]
         HISTORY[("Trial history<br/>config, status, charged GPU-s,<br/>val mask mAP, plan")]
@@ -144,7 +144,7 @@ root as the working directory. The binding rules are in [docs/PROTOCOL.md](docs/
 
 | Step | Command |
 |---|---|
-| 1. Prepare the cilia data (counts only, no names printed) | `python scripts/prepare_data.py inventory <export>` <br> `python scripts/prepare_data.py convert --src <export> --out <yolo_dir> --test-src <test_export> --seed 0` <br> `python scripts/prepare_data.py dedup --dataset <yolo_dir>` <br> then `export CILIA_DATA_YAML=<yolo_dir>/data.yaml` (`<yolo_dir>` must be outside the repository) |
+| 1. Prepare the cilia data (counts only, no names printed) | `python scripts/prepare_data.py inventory <export>` <br> `python scripts/prepare_data.py convert --src <export> --out <yolo_dir> --test-src <test_export> --seed 0` (without an external test set: `--test-frac 0.2` instead of `--test-src`, see PROTOCOL.md Section 3.1) <br> `python scripts/prepare_data.py dedup --dataset <yolo_dir>` <br> then `export CILIA_DATA_YAML=<yolo_dir>/data.yaml` (`<yolo_dir>` must be outside the repository) |
 | 2. Check the machine | `python scripts/check_env.py` |
 | 3. Pilot: measure trial costs | `python scripts/pilot_costs.py`, then calibrate the open items of PROTOCOL.md Section 0 (search space, budget, `min_trial_seconds`, references) |
 | 4. Pre-register | commit everything, including `results/pilot_costs.json`, then tag `protocol-v1` (see PROTOCOL.md) |

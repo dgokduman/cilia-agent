@@ -189,7 +189,7 @@ The figures for the real data are **open** until the cilia pilot has run. Replac
 | Task | Estimate | Measured |
 |---|---|---|
 | Pilot (`pilot_costs.py`: 2 warm-ups + 4 model x size pairs of 3 epochs) | 10-30 min, depending on the data | `<fill in>` |
-| Campaign: 12 searches x 1800 GPU-s, plus LLM time (about 10-15 min) and the uncharged GPU-guard waits | about 6.3-6.5 h | `<fill in>` |
+| Campaign: 12 searches x 2400 GPU-s, plus LLM time (about 20-40 min) and the uncharged GPU-guard waits | about 8.3-8.7 h | `<fill in>` |
 | References: 6 trainings of yolov8s-seg@640 for 50 epochs (cap 3 h each) | 300 x (pilot seconds per epoch of `yolov8s-seg@640`) + overhead | `<fill in>` |
 | Test evaluation (18 selections, one validation pass each) | under 10 min | `<fill in>` |
 | `make_figures.py` | under 1 min | `<fill in>` |
