@@ -1,16 +1,16 @@
 \begin{abstract}
 Training settings for segmentation models on small biomedical datasets are usually chosen by hand. We ask
-whether a large language model (LLM) agent chooses them better than classical hyperparameter optimization when
-every method receives the same wall-clock GPU budget, and whether written reflections help it. The agent runs on
-a locally served open-weight model (Qwen3.5-9B via Ollama). Before each YOLOv8 instance-segmentation trial it
-states a hypothesis and predicts the validation score; it acts through JSON actions fixed by constrained
-decoding, with read-only tools that estimate a configuration's cost and return earlier learning curves, and one
-variant writes a short lesson after each trial. Both agent variants, random search and Optuna's TPE run through
-one shared loop with the same trainer, budget ledger, paired seeds and selection rule. On cilia microscopy frames
-split by source video, each search receives 30 GPU-minutes on an Apple M4 Pro and is repeated three times; each
-selected model is evaluated once on an independent test set after all selections were frozen. \todo{Main result:
-test mask mAP50-95 per method (mean $\pm$ std) and paired difference to TPE.} \todo{Effect of reflection; invalid
-actions per decision; budget overrun.} With three repeats we report effect sizes, not statistical significance.
+whether a large language model (LLM) agent chooses them better than classical hyperparameter optimization under
+the same wall-clock GPU budget, and whether written reflections help it. The agent runs on a local open-weight
+model (Qwen3.5-9B via Ollama). Before each YOLOv8 instance-segmentation trial it states a hypothesis and
+predicts the validation score; it acts through schema-constrained JSON actions, with read-only tools for cost
+estimates and learning curves, and one variant writes a lesson after each trial. Both agent variants, random
+search and Optuna's TPE share one loop with the same trainer, budget ledger, paired seeds and selection rule.
+On 996 cilia microscopy frames from 25 recordings, split by recording, each search receives 40 GPU-minutes on
+one Apple M4 Pro and is repeated three times; each selected model is evaluated once on seven held-out recordings
+after all selections were frozen. \todo{Main result: test mask mAP50-95 per method (mean $\pm$ std) and paired
+difference to TPE.} \todo{Effect of reflection; invalid actions per decision; budget overrun.} With three
+repeats we report effect sizes, not statistical significance.
 \end{abstract}
 
 \begin{IEEEkeywords}

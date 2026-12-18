@@ -4,16 +4,16 @@
 \section{Results}\label{sec:results}
 
 \subsection{Main Comparison (RQ1)}\label{sec:main}
-Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Ranking of
-the methods by mean test \mapm; whether the paired differences of \lr{} and \lnr{} to TPE and Random have the same
-sign in all three repeats; their size relative to the spread between repeats.} The references show what one fixed
+Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Ranking by mean test
+\mapm; whether the paired differences of \lr{} and \lnr{} to TPE and Random share their sign in all three
+repeats; their size relative to the spread between repeats.} The references show what one fixed
 50-epoch configuration reaches without search and are read by the rule of Section~\ref{sec:analysis}. The
-previous study reported a mAP50-95 of 0.317 on the same external set, without stating whether for boxes or
-masks, with another split, platform and 50--100 epochs~\cite{aykut2025cilia}; it is not comparable.
+previous study reported 0.36 (validation, mask) and 0.317 (external frames, box or mask not stated) mAP50-95
+after 50--100 epochs~\cite{aykut2025cilia}; with another split, test set and platform, neither is comparable.
 
 \begin{table*}[t]
 \caption{Main results: test scores of the selected models (mean $\pm$ std over $R=3$ repeats; values of
-repeats 0/1/2) and resources per search. Val.: selection score. GPU-min: charged GPU time (budget $B=30$).
+repeats 0/1/2) and resources per search. Val.: selection score. GPU-min: charged GPU time (budget $B=40$).
 F/T/R: failed, truncated, rejected (sum of three searches). Wall: elapsed time per search incl.\ LLM time.}\label{tab:main}
 \centering\footnotesize
 \setlength{\tabcolsep}{3.2pt}
@@ -39,7 +39,7 @@ Ref.\ manual (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{
   & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
 \bottomrule
 \multicolumn{11}{@{}l}{\scriptsize $^{a}$GPU-min per seed (one 50-epoch run), not part of any budget; compare
-with $B=30$. Paired differences per repeat: \todo{in the text or as an extra row}.}
+with $B=40$. Paired differences per repeat: \todo{in the text or as an extra row}.}
 \end{tabular}
 \end{table*}
 
@@ -52,23 +52,26 @@ learning from feedback; a lead that grows later in the search would point to the
 \begin{figure}[t]
 \centering
 % replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f1_anytime.pdf}
-\figbox{0.95\columnwidth}{4.3cm}{Any-time curves: best validation mask mAP50-95 so far vs.\ charged GPU time
-(0--1800\,s) for the four methods; step line = mean, band = min--max over repeats (\cd{f1\_anytime}).}
-\caption{Best validation \mapm{} found so far as a function of charged GPU time (mean and min--max over three
-repeats). \todo{One sentence on the observed pattern.}}
+% placeholder height = the plotted size (eval/plots.py: 3.5 x 2.4 in at \columnwidth), so page counts are real
+\figbox{0.95\columnwidth}{5.8cm}{Any-time curves: best validation mask mAP50-95 so far vs.\ charged GPU time
+(0--2400\,s) for the four methods; step line = mean, band = min--max over repeats (\cd{f1\_anytime}).}
+\caption{Best validation \mapm{} found so far as a function of charged GPU time (step functions on a 10-s grid;
+mean and min--max over three repeats, drawn where all repeats have a score). \todo{One sentence on the
+observed pattern.}}
 \label{fig:anytime}
 \end{figure}
 
 \subsection{Validation Versus Test}\label{sec:valtest}
-Fig.~\ref{fig:valtest} compares the validation and test scores of each selected model. Keeping the maximum of
-several noisy validation scores is optimistic, more so with more trials, so a drop from validation to test
-reflects selection optimism or a shift to the external videos; differences between methods in this drop
-matter more than its size. \todo{Observed drop per method.}
+Fig.~\ref{fig:valtest} compares the validation and test scores of each selected model. The maximum of several
+noisy validation scores is optimistic, more so with more trials and only seven validation recordings, so a drop
+to test reflects selection optimism or differences between the held-out recordings; differences between
+methods in this drop matter more than its size. \todo{Observed drop per method.}
 
 \begin{figure}[t]
 \centering
 % replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f2_val_vs_test.pdf}
-\figbox{0.95\columnwidth}{4.3cm}{Per method and reference: validation (open) and test (filled) mask
+% placeholder height = the plotted size (eval/plots.py: 3.5 x 2.5 in at \columnwidth)
+\figbox{0.95\columnwidth}{6.0cm}{Per method and reference: validation (open) and test (filled) mask
 mAP50-95 of the selected model, one connected pair per repeat; bars = means (\cd{f2\_val\_vs\_test}).}
 \caption{Validation (open) and test (filled) \mapm{} of the selected model of each search, one connected pair
 per repeat; bars mark the means. \todo{One sentence on the observed drop.}}
@@ -78,7 +81,7 @@ per repeat; bars mark the means. \todo{One sentence on the observed drop.}}
 \subsection{Reflection (RQ2) and Agent Diagnostics}\label{sec:diag}
 The paired differences between \lr{} and \lnr{} in Table~\ref{tab:main} \todo{values per repeat} answer RQ2 for
 this setting; a null result is informative too, since the ablation removes only the written lessons.
-Table~\ref{tab:diag} shows whether reflection changed how the agent decided and how reliable both variants were.
+Table~\ref{tab:diag} shows whether reflection changed how the agent decided and how reliable both variants are.
 Invalid actions are well-formed under constrained decoding but unusable; MAE and Spearman's $\rho$ compare each
 prediction $\hat v$ with the achieved $v$; the support labels are the agent's own judgment, not evidence.
 \todo{Key values.}
@@ -100,25 +103,24 @@ Decisions with \checkconfig{} & \todo{xx\%} & \todo{xx\%} & -- & -- \\
 Prediction MAE\,/\,Spearman $\rho$ & \todo{.xx/.xx} & \todo{.xx/.xx} & -- & -- \\
 Hypothesis supported (y/n/u) & \todo{n/n/n} & -- & -- & -- \\
 Truncated\,/\,reduced-batch trials & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} \\
-Budget used & \todo{xx\%} & \todo{xx\%} & \todo{xx\%} & \todo{xx\%} \\
 LLM seconds per decision$^{a}$ & \todo{xx} & \todo{xx} & -- & -- \\
 \bottomrule
-\multicolumn{5}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$For \lr{} including the reflection calls; an
-unusable reflection reply counts as an invalid action. $^{b}$Rejected by the loop; Random never repeats by
-design, and TPE's repeats (number given) are answered inside the searcher and never reach the loop.}
+\multicolumn{5}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$\lr{}: incl.\ reflection calls; an unusable
+reflection reply counts as invalid. $^{b}$Rejected by the loop; Random never repeats, and TPE's repeats
+(number given) are answered inside the searcher.}
 \end{tabular}
 \end{table}
 
 \subsection{Decision Trace}\label{sec:trace}
 Table~\ref{tab:trace} reproduces an excerpt of one \lr{} search, chosen by the rule fixed in
-\cd{protocol-v1} (\todo{rule, e.g., the repeat whose selected validation score is the median}), verbatim from
-the log; the full trace is in the repository. It shows whether and how a lesson is taken up in the next
-decision; a single trace illustrates the mechanism and is not evidence about the method. \todo{Two sentences
+\cd{protocol-v1} (the repeat whose selected validation score is the median of the three), verbatim from the
+log. It shows whether and how a lesson is taken up in the next decision; a single trace illustrates the
+mechanism and is not evidence about the method. \todo{Two sentences
 describing the trace.}
 
 \begin{table}[t]
-\caption{Decision trace excerpt of one \lr{} search (repeat \todo{r}): expectation, measurement and the
-stored lesson; text verbatim, long entries shortened}\label{tab:trace}
+\caption{Decision trace of one \lr{} search (repeat \todo{r}), verbatim: plan, outcome and lesson; long
+entries shortened}\label{tab:trace}
 \centering\footnotesize
 % Put ONLY a tabular here (3-4 rows; columns: trial and configuration | hypothesis and lesson | expected and
 % achieved val. mask mAP50-95). Do not \input the output of cilia_agent.analysis.trace.to_latex as it is: it

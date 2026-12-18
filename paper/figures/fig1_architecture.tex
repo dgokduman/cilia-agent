@@ -83,7 +83,7 @@
 \node[lbox, top, minimum width=2.0cm, text width=1.9cm] (V) at (10.75,4.9)
   {\ttl{Validate}\\[2pt] in space, new?\\ else reject,\\ no GPU used};
 \node[lbox, top, minimum width=2.2cm, text width=2.1cm] (G) at (13.3,4.9)
-  {\ttl{Budget ledger}\\[2pt] 1800 GPU-s\\ grant: remaining\\ end below \vv{c}\textsubscript{min}};
+  {\ttl{Budget ledger}\\[2pt] 2400 GPU-s\\ grant: remaining\\ end below \vv{c}\textsubscript{min}};
 \node[lbox, mid, minimum width=4.65cm, text width=4.55cm] (TR) at (12.075,2.45)
   {\ttl{Trainer subprocess}\\[2pt] YOLOv8-seg (Ultralytics), MPS\\ soft stop before \vv{g} is exceeded\\
    hard kill at \vv{g}\,+\,60\,s\\ score \vv{v}: re-validated \cd{best.pt}};
@@ -96,7 +96,7 @@
 \node[lbox, mid, minimum width=2.8cm, text width=2.7cm] (Z) at (16.425,2.45)
   {\ttl{Freeze}\\[2pt] \cd{selections.json}\\ + weights SHA-256\\ git tag\\ \cd{selections-frozen}};
 \node[tbox, bot, minimum width=2.8cm, text width=2.7cm] (X) at (16.425,0.65)
-  {\usebox{\lockbox}\,\ttl{Test set}\\[1pt] held-out test videos,\\ evaluated once};
+  {\usebox{\lockbox}\,\ttl{Test set}\\[1pt] held-out recordings,\\ evaluated once};
 
 % ---------------------------------------------------------------- arrows: one decision (<= 6 turns)
 \draw[arr] (S.east) -- (P.west);

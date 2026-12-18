@@ -4,49 +4,48 @@
 
 \subsection{Hyperparameter Optimization Under a Budget}\label{sec:rw-hpo}
 Random search samples configurations independently and is a strong baseline because, on most datasets, only
-a few hyperparameters matter~\cite{bergstra2012random}. TPE models the configurations of the better and the
-worse past trials with two densities and proposes points by expected improvement~\cite{bergstra2011tpe};
-Optuna implements it~\cite{akiba2019optuna}. Multi-fidelity methods such as Hyperband~\cite{li2018hyperband}
-and BOHB~\cite{falkner2018bohb} stop weak configurations early. These methods learn from numeric results and do
-not read a textual description of the task, which is what LLM-based methods claim to add. The unit of the
-budget also matters: trial costs in our grid differ by a factor of about \todo{x} (pilot), so a budget counted
-in trials would favor methods that pick expensive configurations. We therefore fix the budget in GPU-seconds.
+a few hyperparameters matter~\cite{bergstra2012random}. TPE models the better and the worse past configurations
+with two densities and proposes points by expected improvement~\cite{bergstra2011tpe}; Optuna implements
+it~\cite{akiba2019optuna}. Multi-fidelity methods such as Hyperband~\cite{li2018hyperband} and
+BOHB~\cite{falkner2018bohb} stop weak configurations early. All of them learn from numeric results only, not
+from a textual task description, which is what LLM-based methods claim to add. The budget unit also matters:
+trial costs in our grid differ by a factor of about seven (116--842\,s in our pilot,
+Section~\ref{sec:protocol}), so a budget counted in trials would favor methods that pick expensive
+configurations; we count GPU-seconds.
 
 \subsection{LLMs for Hyperparameter Optimization}\label{sec:rw-llmhpo}
-OPRO~\cite{yang2024opro} lets an LLM propose solutions from a list of scored earlier ones. Zhang
+OPRO~\cite{yang2024opro} lets an LLM propose solutions from scored earlier ones. Zhang
 et~al.~\cite{zhang2023llmhpo} prompt GPT-3.5 and GPT-4 with dataset and model descriptions and match or beat
-Bayesian optimization on 32 HPOBench tasks with ten evaluations. LLAMBO~\cite{liu2024llambo}
-places GPT-3.5 inside Bayesian optimization and achieves the lowest regret on Bayesmark tasks with 25 trials,
-against baselines that include Optuna's TPE. AgentHPO~\cite{liu2025agenthpo} is closest to our agent: a
-Creator agent proposes hyperparameters with rationales from logs that include training curves, and an Executor
-agent trains the model; within ten trials it often matched or exceeded the best of 100 random-search trials. Recent preprints question how such gains are measured. Rodrigues et~al.~\cite{rodrigues2026llmhpo} trace the early
-lead of an LLM advisor to a default configuration evaluated before any LLM call; when classical search
-received the same default, the lead collapsed. Guo et~al.~\cite{guo2026asap} note that per-iteration comparisons ignore LLM
-latency, and FGSS-BO~\cite{chen2026fgssbo} reports mixed effects of its prose-reflection controls. Most
+Bayesian optimization on 32 HPOBench tasks with ten evaluations; LLAMBO~\cite{liu2024llambo} places GPT-3.5
+inside Bayesian optimization and achieves the lowest regret on Bayesmark tasks with 25 trials, against
+baselines including Optuna's TPE. AgentHPO~\cite{liu2025agenthpo} is closest to our agent: a Creator agent
+proposes hyperparameters with rationales from logs that include training curves, an Executor agent trains the
+model, and within ten trials it often matched or exceeded the best of 100 random-search trials. Recent
+preprints question how such gains are measured. Rodrigues et~al.~\cite{rodrigues2026llmhpo} trace the early
+lead of an LLM advisor to a default configuration evaluated before any LLM call, a lead that collapsed when
+classical search received the same default. Guo et~al.~\cite{guo2026asap} note that per-iteration comparisons ignore
+LLM latency, and FGSS-BO~\cite{chen2026fgssbo} reports mixed effects of its prose-reflection controls. Most
 evaluations thus use cheap objectives, proprietary models and budgets in trials. The default effect applies to
-us as well: the model may know typical YOLO settings from pre-training, a confound we name rather than remove.
+us too: the model may know typical YOLO settings from pre-training, a confound we name rather than remove.
 
 \subsection{LLM Agents for Machine-Learning Experimentation}\label{sec:rw-agents}
 ReAct~\cite{yao2023react} interleaves reasoning with tool actions. Reflexion~\cite{shinn2023reflexion} stores
-verbal feedback on failed attempts, and ExpeL~\cite{zhao2024expel} extracts insights from training tasks; both
-rely on repeated attempts with a clear success signal, whereas a training run costs GPU-minutes and returns a
-noisy score.
-MLAgentBench~\cite{huang2024mlagentbench}, MLE-bench~\cite{chan2025mlebench} and AIDE~\cite{jiang2025aide}
-evaluate or build agents that write and run code for ML tasks; MLAgentBench reports failures such as
-hallucinated results, poor plans and invalid JSON responses. These works measure end-to-end engineering, so gains cannot be attributed to
-planning or reflection, and none compares with classical HPO under a matched compute budget. We restrict the
-agent to configuration decisions in a fixed grid, with the action format enforced by constrained
-decoding~\cite{ollamaformat}.
+verbal feedback on failed attempts and ExpeL~\cite{zhao2024expel} extracts insights from training tasks; both
+rely on cheap repeated attempts with a clear success signal, whereas a training run costs GPU-minutes and
+returns a noisy score. MLAgentBench~\cite{huang2024mlagentbench}, MLE-bench~\cite{chan2025mlebench} and
+AIDE~\cite{jiang2025aide} evaluate or build agents that write and run code for ML tasks; MLAgentBench reports
+hallucinated results, poor plans and invalid JSON responses. These works measure end-to-end engineering, so
+gains cannot be attributed to planning or reflection, and none compares with classical HPO under a matched
+compute budget. Our agent only makes configuration decisions in a fixed grid.
 
 \subsection{Configuring Biomedical and Cilia Segmentation}\label{sec:rw-biomed}
-nnU-Net~\cite{isensee2021nnunet} replaces hyperparameter search with fixed defaults, rules that adapt a
-pipeline to a dataset fingerprint and a few cross-validated choices, so schedule and augmentation are never
-tuned from trial results. For cilia,
-Vaezi and Quinn~\cite{vaezi2024cilia} train one fixed configuration on optical-flow pseudo-labels; its
-validation Dice on pseudo-labeled control videos (0.569) was much higher than its test Dice on 108 manually
-annotated dyskinetic videos (0.233), and the earlier study~\cite{aykut2025cilia} configured YOLO models by hand.
-What an adaptive, budgeted search gains on a small dataset split by video, as non-independent frames
-require~\cite{kapoor2023leakage}, has not been measured.
+nnU-Net~\cite{isensee2021nnunet} replaces hyperparameter search with fixed defaults, rules based on a dataset
+fingerprint and a few cross-validated choices, so schedule and augmentation are never tuned from trial
+results. For cilia, Vaezi and Quinn~\cite{vaezi2024cilia} train one fixed configuration on
+optical-flow pseudo-labels; its validation Dice on pseudo-labeled control videos (0.569) was much higher than
+its test Dice on 108 manually annotated dyskinetic videos (0.233). The previous study~\cite{aykut2025cilia}
+configured YOLO models by hand. What an adaptive, budgeted search gains on a small dataset split by recording,
+as non-independent frames require~\cite{kapoor2023leakage}, has not been measured.
 
 \subsection{Research Gap}\label{sec:gap}
 Two questions are open: whether the reported gains of LLM-based HPO survive a wall-clock budget with expensive
@@ -54,6 +53,6 @@ deep-learning trials, where a good default may explain them~\cite{rodrigues2026l
 reflection adds to the numeric trial history, which is rarely isolated and, where tested,
 mixed~\cite{chen2026fgssbo}. To our knowledge, no study has examined them with a local open-weight LLM agent,
 with and without reflection, against random search and TPE under an equal GPU budget on a small biomedical
-instance-segmentation dataset split by video, with validation-only selection and a single test evaluation.
+instance-segmentation dataset split by recording, with validation-only selection and a single test evaluation.
 We address this gap as a case study of one dataset and one budget, not as a benchmark, and also report LLM
-time for the end-to-end view of~\cite{guo2026asap}.
+time~\cite{guo2026asap}.
