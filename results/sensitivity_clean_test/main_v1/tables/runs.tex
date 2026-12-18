@@ -1,0 +1,30 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Per-run results (selection by validation mask mAP50-95).}
+\label{tab:runs}
+\begin{tabular}{lrrrrrrrrrrrrrrrrr}
+\toprule
+method & repeat & kind & selected\_trial\_id & selected\_val\_map & test\_mask\_map50\_95 & test\_mask\_map50 & n\_trials & n\_scored & n\_failed & n\_rejected & n\_truncated & gpu\_seconds\_used & overrun\_seconds & llm\_calls & llm\_tokens & llm\_wall\_seconds & stop\_reason \\
+\midrule
+llm\_reflection & 0 & search & llm\_reflection-r0-t03 & 0.327 & 0.152 & 0.475 & 6 & 6 & 0 & 0 & 0 & 2342 & 0 & 17 & 37839 & 175 & budget\_exhausted \\
+llm\_reflection & 1 & search & llm\_reflection-r1-t03 & 0.349 & 0.162 & 0.522 & 4 & 4 & 0 & 0 & 1 & 2385 & 0 & 10 & 19866 & 90 & budget\_exhausted \\
+llm\_reflection & 2 & search & llm\_reflection-r2-t02 & 0.351 & 0.172 & 0.558 & 5 & 5 & 0 & 0 & 0 & 2251 & 0 & 14 & 29203 & 123 & searcher\_stop \\
+llm\_no\_reflection & 0 & search & llm\_no\_reflection-r0-t07 & 0.323 & 0.174 & 0.533 & 9 & 9 & 0 & 0 & 0 & 2368 & 0 & 16 & 33750 & 174 & budget\_exhausted \\
+llm\_no\_reflection & 1 & search & llm\_no\_reflection-r1-t02 & 0.317 & 0.152 & 0.479 & 6 & 6 & 0 & 1 & 0 & 2296 & 0 & 11 & 23012 & 130 & budget\_exhausted \\
+llm\_no\_reflection & 2 & search & llm\_no\_reflection-r2-t03 & 0.315 & 0.199 & 0.589 & 6 & 6 & 0 & 0 & 0 & 2143 & 0 & 11 & 22106 & 115 & searcher\_stop \\
+random & 0 & search & random-r0-t02 & 0.349 & 0.173 & 0.532 & 7 & 7 & 0 & 0 & 1 & 2379 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+random & 1 & search & random-r1-t02 & 0.310 & 0.136 & 0.439 & 8 & 8 & 0 & 0 & 0 & 2320 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+random & 2 & search & random-r2-t05 & 0.324 & 0.158 & 0.489 & 8 & 8 & 0 & 0 & 1 & 2386 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+tpe & 0 & search & tpe-r0-t03 & 0.331 & 0.164 & 0.521 & 5 & 5 & 0 & 0 & 1 & 2363 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+tpe & 1 & search & tpe-r1-t02 & 0.341 & 0.193 & 0.588 & 7 & 7 & 0 & 0 & 1 & 2376 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+tpe & 2 & search & tpe-r2-t05 & 0.346 & 0.200 & 0.618 & 6 & 6 & 0 & 0 & 0 & 2353 & 0 & 0 & 0 & 0 & budget\_exhausted \\
+ref\_defaults & 0 & reference & ref\_defaults-r0-t00 & 0.329 & 0.159 & 0.499 & 1 & 1 & 0 & 0 & 0 & 1388 & 0 & 0 & 0 & 0 & searcher\_stop \\
+ref\_defaults & 1 & reference & ref\_defaults-r1-t00 & 0.329 & 0.146 & 0.494 & 1 & 1 & 0 & 0 & 0 & 1401 & 0 & 0 & 0 & 0 & searcher\_stop \\
+ref\_defaults & 2 & reference & ref\_defaults-r2-t00 & 0.322 & 0.163 & 0.534 & 1 & 1 & 0 & 0 & 0 & 1414 & 0 & 0 & 0 & 0 & searcher\_stop \\
+ref\_manual & 0 & reference & ref\_manual-r0-t00 & 0.342 & 0.172 & 0.578 & 1 & 1 & 0 & 0 & 0 & 1346 & 0 & 0 & 0 & 0 & searcher\_stop \\
+ref\_manual & 1 & reference & ref\_manual-r1-t00 & 0.332 & 0.169 & 0.558 & 1 & 1 & 0 & 0 & 0 & 1357 & 0 & 0 & 0 & 0 & searcher\_stop \\
+ref\_manual & 2 & reference & ref\_manual-r2-t00 & 0.310 & 0.166 & 0.586 & 1 & 1 & 0 & 0 & 0 & 1331 & 0 & 0 & 0 & 0 & searcher\_stop \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,24 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Paired per-repeat differences against the Random and TPE baselines.}
+\label{tab:paired_summary}
+\begin{tabular}{lrrrrrrr}
+\toprule
+metric & method & baseline & n & mean\_diff & min\_diff & max\_diff & wins \\
+\midrule
+selected\_val\_map & llm\_reflection & random & 3 & +0.014 & -0.023 & +0.039 & 2 \\
+selected\_val\_map & llm\_reflection & tpe & 3 & +0.003 & -0.004 & +0.008 & 2 \\
+test\_mask\_map50\_95 & llm\_reflection & random & 3 & +0.007 & -0.021 & +0.026 & 2 \\
+test\_mask\_map50\_95 & llm\_reflection & tpe & 3 & -0.023 & -0.031 & -0.012 & 0 \\
+selected\_val\_map & llm\_no\_reflection & random & 3 & -0.010 & -0.027 & +0.006 & 1 \\
+selected\_val\_map & llm\_no\_reflection & tpe & 3 & -0.021 & -0.031 & -0.009 & 0 \\
+test\_mask\_map50\_95 & llm\_no\_reflection & random & 3 & +0.019 & +0.001 & +0.041 & 3 \\
+test\_mask\_map50\_95 & llm\_no\_reflection & tpe & 3 & -0.011 & -0.041 & +0.010 & 1 \\
+selected\_val\_map & random & tpe & 3 & -0.011 & -0.031 & +0.018 & 1 \\
+test\_mask\_map50\_95 & random & tpe & 3 & -0.030 & -0.057 & +0.009 & 1 \\
+selected\_val\_map & tpe & random & 3 & +0.011 & -0.018 & +0.031 & 2 \\
+test\_mask\_map50\_95 & tpe & random & 3 & +0.030 & -0.009 & +0.057 & 2 \\
+\bottomrule
+\end{tabular}
+\end{table*}

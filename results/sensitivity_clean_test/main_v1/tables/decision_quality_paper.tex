@@ -1,0 +1,16 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Decision quality per search method (mean over repeats).}
+\label{tab:decision_quality_paper}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+Method & Decisions & Invalid/dec. & Repairs/dec. & Prop. fail. & Dupl. & Check rate & Pred. MAE & Spearman & Trunc. frac. & Budget util. \\
+\midrule
+LLM + reflection & 5.0 & 0.056 & 0.056 & 0.0 & 0.0 & 0.56 & 0.070 & 0.057 & 0.08 & 0.97 \\
+LLM, no reflection & 7.3 & 0.228 & 0.180 & 0.3 & 0.0 & 0.42 & 0.139 & -0.398 & 0.00 & 0.95 \\
+Random & 7.7 & -- & -- & 0.0 & 0.0 & -- & -- & -- & 0.09 & 0.98 \\
+TPE & 6.0 & -- & -- & 0.0 & 0.0 & -- & -- & -- & 0.11 & 0.98 \\
+\bottomrule
+\end{tabular}
+\end{table*}

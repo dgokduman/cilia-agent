@@ -1,0 +1,18 @@
+\begin{table*}[t]
+\centering
+\small
+\caption{Per-method results over repeats (mean $\pm$ std; no significance tests with R=3).}
+\label{tab:summary_paper}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Method & Runs & Val mAP50-95 & Test mAP50-95 & Test mAP50 & Trials & GPU s & LLM calls \\
+\midrule
+LLM + reflection & 3 & 0.342 $\pm$ 0.014 & 0.193 $\pm$ 0.016 & 0.589 $\pm$ 0.026 & 5.0 & 2326 & 13.7 \\
+LLM, no reflection & 3 & 0.318 $\pm$ 0.004 & 0.192 $\pm$ 0.010 & 0.591 $\pm$ 0.040 & 7.0 & 2269 & 12.7 \\
+Random & 3 & 0.328 $\pm$ 0.020 & 0.192 $\pm$ 0.011 & 0.576 $\pm$ 0.030 & 7.7 & 2362 & 0.0 \\
+TPE & 3 & 0.339 $\pm$ 0.007 & 0.218 $\pm$ 0.013 & 0.624 $\pm$ 0.047 & 6.0 & 2364 & 0.0 \\
+Ref. defaults & 3 & 0.327 $\pm$ 0.004 & 0.199 $\pm$ 0.019 & 0.607 $\pm$ 0.034 & 1.0 & 1401 & 0.0 \\
+Ref. manual & 3 & 0.328 $\pm$ 0.016 & 0.192 $\pm$ 0.011 & 0.609 $\pm$ 0.049 & 1.0 & 1344 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
