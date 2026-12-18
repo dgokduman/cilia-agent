@@ -45,14 +45,15 @@ Patient identifiers were not available, two test recordings contain near-copies 
 subset), three repeats allow only descriptive comparisons, and the hand-drawn labels are subjective.
 \emph{Scope.} One LLM (9B, 4-bit), one prompt and a small grid (108 cells, 4--9 trained per search) without hue
 or saturation jitter; \bestpt{} is chosen by the Ultralytics fitness, there is no retraining, truncated trials
-are scored, \emph{ref\_manual} is an approximate reconstruction, and lessons can be wrong.
+are scored, \emph{ref\_manual} is an approximate reconstruction (historical weights, possibly trained on our test
+frames, were not scored), and lessons can be wrong.
 
 \subsection{Deviations from the Proposal}\label{sec:deviations}
 Methods, ablation, references, the equal GPU budget including failed jobs, matched seeds, validation-only
 selection and the single frozen test evaluation follow our proposal. Deviations (reason in parentheses): a local
 Qwen3.5-9B, not a multimodal API LLM (data stay local); one Apple M4 Pro, not an HPC RTX GPU (HPC untested), so
 $B=2400$\,s instead of 1800\,s (MPS is slower); $R=3$ by the schedule, not by the pilot; held-out recordings
-instead of the external test set (unlabelled); a split by recording, not by patient (no patient identifiers);
+instead of the external test set (no verified labels); a split by recording, not by patient (no patient identifiers);
 no YOLOv8m-seg, $\le$640\,px and $\le$30 epochs (trials per search); data checks, selection and report by
 scripts, not the agent (test isolation); near-copies counted, not removed (recording split); no retraining
 (equal for all). Most important: the test set holds unseen recordings of the annotated collection, not a

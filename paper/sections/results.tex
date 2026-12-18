@@ -42,8 +42,8 @@ so H1b and H1d are consistent differences, against the hypothesized direction. H
 both agents' means lie within 0.002 of Random, with mixed signs. Post hoc, TPE was also ahead of Random in every
 repeat. The references, one 50-epoch training of about 23 GPU-min each, scored as high as the agents and
 Random and below TPE; they did not beat the searches. TPE also has the highest test mask mAP50. On validation (descriptive), \lr{} had the highest mean,
-$+0.003$ over TPE, and \lnr{} the lowest. The previous study's 0.36 (validation) and 0.317 (external frames)~\cite{aykut2025cilia}
-are not comparable (other split and test set).
+$+0.003$ over TPE, and \lnr{} the lowest. A model of the previous study scored a mask mAP50-95
+of 0.232 (box: 0.317)~\cite{aykut2025cilia} on its external set, not ranked here as the sets differ.
 
 \emph{Sensitivity analysis} (declared before the test evaluation, Section~\ref{sec:data}). On the 120 test
 frames without near-copies, all means are lower (0.156--0.186), TPE again has the highest and \lr{} stays below
@@ -145,8 +145,7 @@ trial's score would have predicted better (MAE .030 and .019 vs.\ .043 and .127 
 
 \subsection{Decision Trace}\label{sec:trace}
 Table~\ref{tab:trace} reproduces an excerpt of one \lr{} search, chosen by the rule fixed in
-\cd{protocol-v1} (the repeat whose selected validation score is the median of the three), verbatim from the
-log; it illustrates the mechanism and is not evidence. In repeat~1, t02 takes up the lesson ``try default
+\cd{protocol-v1} (the repeat whose selected validation score is the median of the three); it illustrates the mechanism and is not evidence. In repeat~1, t02 takes up the lesson ``try default
 augmentation with s/640'' but also cuts the epochs, so the next lesson rests on a $+0.004$ difference that mixes
 both; the selected t03 ignored a ``too long'' flag.
 

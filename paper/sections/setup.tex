@@ -8,8 +8,9 @@ We use the Supervisely export of the previous study~\cite{aykut2025cilia}: 996 c
 ($720\times480$\,px) of respiratory epithelium (Marmara University) with 1754 manual polygons of one class,
 cilia (20 frames have none), converted to the YOLO format (outer polygons; 14 holes ignored). The frames come
 from 25 source recordings, cut into 3-s clips of four frames, so neighboring frames are nearly identical and a
-frame-level split would inflate the validation score that every method optimizes. As the external test frames
-of~\cite[Sec.~6]{aykut2025cilia} turned out to be unlabelled, whole recordings are also held out for testing:
+frame-level split would inflate the validation score that every method optimizes. That study scored a model
+on 245 separately annotated frames of 49 videos~\cite[Sec.~6]{aykut2025cilia}; lacking a verified,
+image-paired copy of these labels~\todo{to confirm}, we test on whole held-out recordings:
 a seeded greedy rule with local search assigns recordings first to test, then to validation, each closest to
 20\% of all frames: 11 recordings (596 frames, 1005 instances, 14 empty frames) for training, 7 (200, 399, 6)
 for validation and 7 (200, 350, 0) for testing. Of the split seeds 0--4 we took the lowest one (seed 2) closest to 60/20/20
@@ -48,10 +49,12 @@ rotated by one per repeat (repeat~0: \lr, TPE, \lnr, Random). \emph{References.}
 trained for 50 epochs with seeds 0--2 outside any budget, with the fixed settings of Table~\ref{tab:space}
 unless stated (about 23 GPU-min each, Table~\ref{tab:main}). \emph{ref\_defaults} is near-default: YOLOv8s-seg, 640\,px, default
 profile, \cd{optimizer=auto} (Ultralytics then ignores lr0 and uses AdamW with learning rate 0.002 and
-$\beta_1=0.9$). \emph{ref\_manual} approximates the manual setting of~\cite{aykut2025cilia}, whose training
-arguments were not found: YOLOv8s-seg, AdamW and 640\,px follow that report; 50 of its 50--100 epochs,
-lr0 $=10^{-3}$ and the light profile are our assumptions, the last because the report blames mosaic
-augmentation for a weaker run. \emph{Freeze and test.} The selection of every run (Eq.~\eqref{eq:select}; the
+$\beta_1=0.9$). \emph{ref\_manual} is an approximate reconstruction of the manual setting
+of~\cite{aykut2025cilia} (YOLOv8s-seg, AdamW, 640\,px); unlike a historical checkpoint found later, it has,
+e.g., 50, not 100, epochs, lr0 $10^{-3}$, not $10^{-2}$, bias warm-up from 0, milder augmentation without hue or
+saturation jitter and no early stopping.
+% The checkpoint also stores training-time validation scores whose split is unverified; they are not reported.
+\emph{Freeze and test.} The selection of every run (Eq.~\eqref{eq:select}; the
 single trial for references) is committed with the SHA-256 of its weights and tagged \cd{selections-frozen};
 the test script refuses to run unless tag, hashes and fixed settings match, and then evaluates each selection
 once (and once on the subset).

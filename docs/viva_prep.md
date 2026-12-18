@@ -5,7 +5,9 @@ is in [PROTOCOL.md](PROTOCOL.md), the design decisions D1-D19 are in [decisions.
 setup and run times are in [../ENVIRONMENT.md](../ENVIRONMENT.md). Every number here comes from those files,
 `configs/` and `results/`, except the two times in Q11, which come from one run's `events.jsonl`, and the
 tool-use, duplicate and prediction counts in Q31 and Q43, which we counted post hoc from the six LLM
-searches' `llm_transcript.jsonl` and `trials.jsonl`. The results are those of tag `results-v1`:
+searches' `llm_transcript.jsonl` and `trials.jsonl`. The earlier study's numbers in Q23, Q26, Q47 and Q48
+are historical records, from its report (0.36) or reported by Tarık and logged in PROTOCOL Section 14
+(2026-12-19); they are not results of this study. The results are those of tag `results-v1`:
 `results/main_v1/` (primary analysis, the registered test set of 200 frames from 7 recordings) and
 `results/sensitivity_clean_test/main_v1/` (the sensitivity analysis of PROTOCOL Section 14, 120 frames from
 5 recordings). Scores are test mask mAP50-95 of the selected model unless stated otherwise.
@@ -328,11 +330,14 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     campaign's (138) and every weights hash matches (241-250).
     (6) The test set is evaluated once; a rerun is refused (225-238), and `--force` keeps the old file and
     must be logged.
-18. **Why is your test set not the earlier study's external set?** It was planned, but it turned out to be
-    unlabelled. We used the fallback written into the protocol before the tag (PROTOCOL Section 3.1): 7
-    whole recordings (200 frames, 350 instances) held out from the labelled export. This is a deviation from
-    the proposal. Honest: the code has no patient identifiers, so different recordings are not guaranteed
-    to come from different patients.
+18. **Why is your test set not the earlier study's external set?** It was planned. When the protocol was
+    fixed, the copy of that set we had was unlabelled, so we used the fallback written into the protocol
+    before the tag (PROTOCOL Section 3.1): 7 whole recordings (200 frames, 350 instances) held out from the
+    labelled export. Do not say that the set itself has no labels: records received after the test
+    evaluation show that the earlier study annotated it separately, and the pairing of those labels with
+    the images is unverified (Q47). This is a deviation from the proposal. Honest: the code has no patient
+    identifiers, so different recordings are not guaranteed to come from different patients; grouping by
+    recording does not establish patient independence.
 19. **Why split seed 2? Is that cherry-picking?** No. The rule was fixed and recorded before any training
     (PROTOCOL Section 0.2, item 2): take the lowest of seeds 0-4 whose split is closest to 60/20/20 frames
     with at least 4 recordings each in val and test. It looks only at split counts, never at model scores.
@@ -356,10 +361,16 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     images. 1000 is harmless for cilia and cost about 0.2 s per pass. Both may be set only in
     `fixed_train_args.yaml` (`FIXED_ONLY_KEYS`, ultralytics_trainer.py:54).
 23. **Your pilot reached only 0.15-0.22, but the earlier study reported 0.36. Why?** The pilot trained for
-    3 epochs, only to measure costs, so its models are undertrained. The earlier study trained for 50-100
-    epochs on a different split (796/200 frames), and its 0.317 came from its own test set. The numbers are
-    not comparable. Our searched trials run 10-30 epochs, and the two 50-epoch references give context
-    outside the budget.
+    3 epochs, only to measure costs, so its models are undertrained. The earlier study's numbers come from
+    other data and other settings, so they are not comparable:
+    - The 0.36 is the earlier study's validation score. Its training/validation split was 796/200 frames,
+      and whether it kept the frames of one video together is unverified. The report's Table 1 lists 0.36 under
+      "mAP (Mask)" (Exp. 3, Supervisely validation); Tarık should confirm it is mask mAP50-95.
+    - The 0.317 is a **box** mAP50-95 on the earlier study's separately annotated external set of 245
+      frames; the mask mAP50-95 on that set was 0.232 (Q48).
+    - A checkpoint from the earlier study (`best_99.pt`) was configured for 100 epochs with early stopping
+      (patience 20) and lr0 0.01 (PROTOCOL Section 14). Our searched trials run 10-30 epochs, and the two
+      50-epoch references give context outside the budget.
 
 **Statistics, validity, provenance**
 
@@ -390,7 +401,12 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     - Truncated trials are scored.
     - `best.pt` is picked by box + mask fitness.
     - No retraining on train + val.
-    - `ref_manual` is an approximate reconstruction (the original `args.yaml` was not found).
+    - `ref_manual` is an approximate reconstruction. Against the training arguments stored in a checkpoint
+      from the earlier study, read after the runs (PROTOCOL Section 14), it has the same model, 640 px, AdamW,
+      batch 16 and mosaic and mixup off, but 50 epochs without early stopping (checkpoint: 100, patience
+      20), lr0 0.001 (0.01), lrf 0.01 (0.001), `warmup_bias_lr` 0.0 (0.1), no hue or saturation jitter
+      (on), milder hsv_v, translate and scale (0.2, 0.05, 0.2 against 0.4, 0.1, 0.5), `overlap_mask`
+      false (true) and Ultralytics 8.4.239 (8.3.15).
     - Lessons and support labels are the LLM's own judgement.
     - 20 of the 200 test frames are near-copies of training or validation frames, all in 2 of the 7 test
       recordings
@@ -405,11 +421,12 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     - Near-duplicates are counted, not removed.
     - No final retraining.
     - Grouping by recording, not by patient.
-    - The test set is held-out recordings, not the external set (unlabelled).
+    - The test set is held-out recordings, not the earlier study's external set (the copy we had when the
+      protocol was fixed was unlabelled; Q47).
     - The Windows RTX 5070 PC was dropped before the tag.
 
-    Deviations from protocol-v1 itself are in PROTOCOL Section 14: six entries, all dated 2026-12-18, and
-    none of them changed any of the 18 runs.
+    Deviations from protocol-v1 itself are in PROTOCOL Section 14: seven entries, six dated 2026-12-18 and
+    one clarification dated 2026-12-19, and none of them changed any of the 18 runs.
     - The status line still read "DRAFT" when `protocol-v1` was tagged (an oversight; the tag is binding).
     - Section 7 item 11 describes a fingerprint with the git sha; since commit `fbbd416`, before the tag,
       the fingerprint pins `code_sha256` and the config, pilot and data hashes instead.
@@ -420,6 +437,9 @@ Keep answers short, and point to the file and line when it helps. If you do not 
       analysis on the 120 frames of the other 5 (Q46).
     - Declared before the test evaluation: how to read the 50-epoch references, which lie outside the
       searchable grid.
+    - Recorded after the test evaluation (2026-12-19), a clarification only: the external set was
+      unlabelled in our copy, not in the earlier study; its box and mask numbers; and the earlier
+      checkpoint's settings against `ref_manual` (Q26, Q47, Q48).
 
     No run was restarted or aborted, and the test evaluation was neither forced nor resumed (every row of
     `test_results.jsonl` has `forced: false` and `resumed: false`).
@@ -576,14 +596,14 @@ Notes for the demo:
 
 **This is a suggestion only.** Replace it with the real division of work from `CONTRIBUTIONS.md`. The viva
 is individual: each student is questioned alone on the proposal and the code, and each must rerun the code
-alone. So both students must be able to answer every question above and in (f) and (g), and both must be
-able to do the rerun below without help.
+alone. So both students must be able to answer every question above and in (f), (g) and (h), and both must
+be able to do the rerun below without help.
 
 | | Tarık Ziya Aykut | Doğukan Gökduman |
 |---|---|---|
 | Areas | Earlier study and task background; data (export, conversion, split by recording, dedup, BBBC038); trainer (`trainers/`: worker, soft stop and hard kill, `validate_weights`, the `warmup_bias_lr` / `overlap_mask` / `max_det` findings); evaluation (references, freeze, single test evaluation, val-to-test drop); the agent loop (decision turns, action parser, tools, shared search loop; tour below) | Agent (`agent/`: prompts, actions, tools, cost model, memory, reflection); LLM (local Ollama, JSON-schema decoding, privacy of prompts, thinking off); campaign (`core/` loop and ledger, `campaign.py`: fingerprint, clean tree, GPU guard, resume); analysis (tables, figures F1-F5, decision quality, R = 3 statistics) |
 | Code tour files | `data/split.py`, `trainers/*`, `eval/freeze.py`, `eval/test_eval.py`, and the agent-loop tour below | `core/*`, `agent/*`, `searchers/*`, `campaign.py`, `eval/aggregate.py` |
-| Questions to lead | 3, 9-11, 13, 14, 16-23, 26, 29, 31 | 1, 2, 4-8, 12, 15, 24, 25, 28, 32 |
+| Questions to lead | 3, 9-11, 13, 14, 16-23, 26, 29, 31, 47, 48 | 1, 2, 4-8, 12, 15, 24, 25, 28, 32 |
 | Shared | pitch, 27 (deviations), 30 (contributions), sections (f) and (g) | |
 
 ### Rerun alone, timed (each student)
@@ -888,3 +908,45 @@ models, r0 / r1 / r2 where three values are given.
       scores .017-.043 lower on the subset than on the full set (mean over repeats), which fits
       near-copies making the full test optimistic. The two removed recordings may also differ in other
       ways, so do not claim that the near-copies alone explain it.
+
+---
+
+## (h) The earlier study and its external set
+
+Both answers rest on the earlier study's records as logged in PROTOCOL Section 14 (2026-12-19). They give
+context only and never enter the method ranking.
+
+47. **Why didn't you test on the earlier study's 245 external frames?**
+    - *When the protocol was fixed* (18 December), the copy of that set we had was unlabelled, and we had no
+      labels for it in a verified form paired with the images. So we used the fallback written into the
+      protocol before the tag: 7 held-out recordings of the labelled 996-frame export (PROTOCOL Sections
+      0.2, item 2, and 3.1; Q18). This is our reason; Tarık still has to confirm it.
+    - *What we know now.* The earlier study annotated that set separately: 245 frames, 5 from each of 49
+      videos, 492 instances, 5 background frames. A recovered archive holds 245 YOLO label files with
+      matching counts, but whether each file belongs to the right original image is not verified. So
+      "unlabelled" was true of our copy only. Say it that way.
+    - *Why not now.* The registered analysis has one test evaluation of the frozen selections, and it is
+      done (Q17). An evaluation on the 245 frames now would be a new, post hoc analysis and would be
+      reported as one. It would first need the original images matched to verified labels, permission to use
+      them, and a check that none of the 49 videos overlaps the recordings our models were trained and
+      selected on. None of this has been done, and nothing was evaluated on these frames.
+    - *Not labels.* The January 2026 exports in COCO format contain model predictions, not manual
+      annotations. This study never used them: its labels are the manual polygons of the Supervisely
+      export (`data_summary.json`: source format `supervisely`, 1754 polygons).
+48. **Is the 0.317 of the earlier study comparable to your 0.218?** No.
+    - *Different metric.* 0.317 is a box mAP50-95: the earlier study's final log of an existing model on its
+      245 external frames gives box precision 0.839, recall 0.744, mAP50 0.742 and mAP50-95 0.317, and
+      mask 0.836, 0.742, 0.723 and **0.232** (mask F1 about 0.786). Our 0.218 is TPE's mean test **mask**
+      mAP50-95 (Q43); box mAP50-95 is only a diagnostic for us (PROTOCOL Section 11). Q38 explains why a box
+      score can be much higher than a mask score on thin cilia.
+    - *Different set.* Even the mask score 0.232 is not comparable: it comes from 245 frames of 49 videos
+      (their overlap with our recordings was never checked), while our 0.218 comes from 200 frames of 7
+      held-out recordings of the 996-frame export (350 instances), with other models, training data and
+      settings. So the historical scores stay outside our method ranking.
+    - *What we did not do.* We did not score the earlier study's weights on our 200 test frames. Its training
+      may have included some of those frames, so it would not be an independent test.
+    - *Fitness.* If someone quotes a "fitness" from the earlier logs: in Ultralytics 8.3.15 it is
+      0.1 x mAP50 + 0.9 x mAP50-95, summed over box and mask; in our 8.4.239 it is box mAP50-95 + mask
+      mAP50-95 (Q20). It is not a mean IoU and not a mask score. The earlier checkpoint also stores
+      training-time validation metrics, but which split they were measured on is unverified, so we do not
+      quote them.
