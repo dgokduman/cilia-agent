@@ -1,0 +1,297 @@
+{
+  "schema_version": "1.0",
+  "campaign_id": "main_v1",
+  "campaign_fingerprint_sha256": "565031bf88e8c1f71f9c9252c4345ed0318fa09aadce60f5315e6a0fd36ccf23",
+  "selection_rule": "argmax validation mask mAP50-95 of re-validated best.pt over scored trials; ties: higher val mask mAP50, then fewer GPU seconds, then earlier trial",
+  "missing_runs": [],
+  "selections": [
+    {
+      "method": "llm_no_reflection",
+      "repeat": 0,
+      "kind": "search",
+      "trial_id": "llm_no_reflection-r0-t07",
+      "config": {
+        "model": "yolov8n-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.003,
+        "augmentation_profile": "heavy"
+      },
+      "val_mask_map50_95": 0.3225526557158935,
+      "weights_sha256": "fa3242986719dd1dacf9435c668c7503356264092b97b4db84f555eb62acd03a",
+      "weights_path": "llm_no_reflection/r0/trials/llm_no_reflection-r0-t07/train/weights/best.pt"
+    },
+    {
+      "method": "llm_no_reflection",
+      "repeat": 1,
+      "kind": "search",
+      "trial_id": "llm_no_reflection-r1-t02",
+      "config": {
+        "model": "yolov8n-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.003,
+        "augmentation_profile": "heavy"
+      },
+      "val_mask_map50_95": 0.3166725827781601,
+      "weights_sha256": "f0502af91a16c379f616fa463d6340dd02eb1dfe3abdbb80f8f44114b0163df7",
+      "weights_path": "llm_no_reflection/r1/trials/llm_no_reflection-r1-t02/train/weights/best.pt"
+    },
+    {
+      "method": "llm_no_reflection",
+      "repeat": 2,
+      "kind": "search",
+      "trial_id": "llm_no_reflection-r2-t03",
+      "config": {
+        "model": "yolov8n-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.003,
+        "augmentation_profile": "heavy"
+      },
+      "val_mask_map50_95": 0.3147076438006929,
+      "weights_sha256": "9763912c28f9d70aaad8405ec8f7fcbfb7f664d940395045a64be9ab278fdf01",
+      "weights_path": "llm_no_reflection/r2/trials/llm_no_reflection-r2-t03/train/weights/best.pt"
+    },
+    {
+      "method": "llm_reflection",
+      "repeat": 0,
+      "kind": "search",
+      "trial_id": "llm_reflection-r0-t03",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 512,
+        "epochs": 30,
+        "lr0": 0.001,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.3268187235205072,
+      "weights_sha256": "dfc29aaa6ce4fa43e915fc35ca8d1e9c733c97e7c940dcff40aac8984b1fda33",
+      "weights_path": "llm_reflection/r0/trials/llm_reflection-r0-t03/train/weights/best.pt"
+    },
+    {
+      "method": "llm_reflection",
+      "repeat": 1,
+      "kind": "search",
+      "trial_id": "llm_reflection-r1-t03",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.001,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.3489999548082571,
+      "weights_sha256": "ac4b30bdf87bb94d62683ccdf343f1f3dc4b3bf3b7b54f4fc41eaeeb7e741436",
+      "weights_path": "llm_reflection/r1/trials/llm_reflection-r1-t03/train/weights/best.pt"
+    },
+    {
+      "method": "llm_reflection",
+      "repeat": 2,
+      "kind": "search",
+      "trial_id": "llm_reflection-r2-t02",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 20,
+        "lr0": 0.001,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.35127597643885433,
+      "weights_sha256": "750fec878edaf1d834527aa51990a2c8f5212385be3192ab03adabdb1f17fe4e",
+      "weights_path": "llm_reflection/r2/trials/llm_reflection-r2-t02/train/weights/best.pt"
+    },
+    {
+      "method": "random",
+      "repeat": 0,
+      "kind": "search",
+      "trial_id": "random-r0-t02",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 20,
+        "lr0": 0.0003,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.34935688155076405,
+      "weights_sha256": "efff10bc08814aca5ae0bb5a00c1f5056b0c9b8a22bcc381c72096297431fdc5",
+      "weights_path": "random/r0/trials/random-r0-t02/train/weights/best.pt"
+    },
+    {
+      "method": "random",
+      "repeat": 1,
+      "kind": "search",
+      "trial_id": "random-r1-t02",
+      "config": {
+        "model": "yolov8n-seg",
+        "imgsz": 512,
+        "epochs": 30,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.31035326582642847,
+      "weights_sha256": "d9915a62f310e23eeb1eab21aae1cfd3e774b0498c0e13bedc2b921aefa230af",
+      "weights_path": "random/r1/trials/random-r1-t02/train/weights/best.pt"
+    },
+    {
+      "method": "random",
+      "repeat": 2,
+      "kind": "search",
+      "trial_id": "random-r2-t05",
+      "config": {
+        "model": "yolov8n-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.0003,
+        "augmentation_profile": "heavy"
+      },
+      "val_mask_map50_95": 0.32412220188414365,
+      "weights_sha256": "b49f7677272e31773cb9b26e4fd696764a8359a3a508a0c1d4f8846b4313730b",
+      "weights_path": "random/r2/trials/random-r2-t05/train/weights/best.pt"
+    },
+    {
+      "method": "ref_defaults",
+      "repeat": 0,
+      "kind": "reference",
+      "trial_id": "ref_defaults-r0-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.01,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.32902907812620646,
+      "weights_sha256": "5fada3914780cc001771b2f16a283a5557151370c0d33aaff739d2ce3e241b79",
+      "weights_path": "ref_defaults/r0/trials/ref_defaults-r0-t00/train/weights/best.pt"
+    },
+    {
+      "method": "ref_defaults",
+      "repeat": 1,
+      "kind": "reference",
+      "trial_id": "ref_defaults-r1-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.01,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.32899293859279266,
+      "weights_sha256": "8ea270dcb0ddedcde7e542585a16814b371c5940907520cf7127a2ae50a9883f",
+      "weights_path": "ref_defaults/r1/trials/ref_defaults-r1-t00/train/weights/best.pt"
+    },
+    {
+      "method": "ref_defaults",
+      "repeat": 2,
+      "kind": "reference",
+      "trial_id": "ref_defaults-r2-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.01,
+        "augmentation_profile": "default"
+      },
+      "val_mask_map50_95": 0.32160023017551,
+      "weights_sha256": "8440832c203351bd8128cfba898a5da102024a22a30f128d3785f8a4ff4dd7a6",
+      "weights_path": "ref_defaults/r2/trials/ref_defaults-r2-t00/train/weights/best.pt"
+    },
+    {
+      "method": "ref_manual",
+      "repeat": 0,
+      "kind": "reference",
+      "trial_id": "ref_manual-r0-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.34199886084135056,
+      "weights_sha256": "599d390e1bbe0d21b4b4431f342c0762c7f42f575005cfc94bafca24190c55b5",
+      "weights_path": "ref_manual/r0/trials/ref_manual-r0-t00/train/weights/best.pt"
+    },
+    {
+      "method": "ref_manual",
+      "repeat": 1,
+      "kind": "reference",
+      "trial_id": "ref_manual-r1-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.33188904073623315,
+      "weights_sha256": "f3a1719ac0e7b0c3a4ceb37529b739f61a25c9f0d29af308e0ec2a4e2889892c",
+      "weights_path": "ref_manual/r1/trials/ref_manual-r1-t00/train/weights/best.pt"
+    },
+    {
+      "method": "ref_manual",
+      "repeat": 2,
+      "kind": "reference",
+      "trial_id": "ref_manual-r2-t00",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 50,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.3097780395749811,
+      "weights_sha256": "42e9dc23751ab5771627a208c55aae795c143c61843414e91fb1a955009e4a37",
+      "weights_path": "ref_manual/r2/trials/ref_manual-r2-t00/train/weights/best.pt"
+    },
+    {
+      "method": "tpe",
+      "repeat": 0,
+      "kind": "search",
+      "trial_id": "tpe-r0-t03",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.003,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.3312645849048236,
+      "weights_sha256": "9bcca5daf3507e0a953931039eaa8042c5582de016d546cc3080f2d465f53fdd",
+      "weights_path": "tpe/r0/trials/tpe-r0-t03/train/weights/best.pt"
+    },
+    {
+      "method": "tpe",
+      "repeat": 1,
+      "kind": "search",
+      "trial_id": "tpe-r1-t02",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 30,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.3410577900372689,
+      "weights_sha256": "c38ce089634b9a120b34e23a8d18dbdac7eb4f3708899f315809b46a9650d992",
+      "weights_path": "tpe/r1/trials/tpe-r1-t02/train/weights/best.pt"
+    },
+    {
+      "method": "tpe",
+      "repeat": 2,
+      "kind": "search",
+      "trial_id": "tpe-r2-t05",
+      "config": {
+        "model": "yolov8s-seg",
+        "imgsz": 640,
+        "epochs": 20,
+        "lr0": 0.001,
+        "augmentation_profile": "light"
+      },
+      "val_mask_map50_95": 0.34557779709845254,
+      "weights_sha256": "86b99d5f28eb14c3893e7fcfac68f70ecccb10e8faf8f6fd37baea0d24a981d0",
+      "weights_path": "tpe/r2/trials/tpe-r2-t05/train/weights/best.pt"
+    }
+  ]
+}
