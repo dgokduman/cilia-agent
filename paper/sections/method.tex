@@ -1,0 +1,171 @@
+% III Method: describes the code in src/cilia_agent exactly (core/, agent/, trainers/, searchers/).
+\section{Method}\label{sec:method}
+
+Every search method is a \emph{searcher} with two operations (Fig.~\ref{fig:arch}): \cd{propose} returns the
+next configuration, or \stopact, given the history of the current search, and \cd{observe} receives the
+finished trial.
+
+\subsection{Problem Formulation}\label{sec:problem}
+Let $\mathcal{X}=\mathcal{M}\times\mathcal{S}\times\mathcal{E}\times\mathcal{L}\times\mathcal{A}$ be the grid of
+Table~\ref{tab:space} (network, input size, epochs, initial learning rate, augmentation; $|\mathcal{X}|=108$).
+A search of method $m$ in repeat $r$ trains $x_0,x_1,\ldots\in\mathcal{X}$, each chosen from the history
+$H_k=(x_j,p_j,o_j)_{j<k}$ of plans $p_j$ (agent only) and observations $o_j$. Trial $k$ uses the training seed
+$1000(r+1)+k$ and returns a status $s_k$, a charged cost $c_k$ in GPU-seconds and, if and only if
+$s_k\in\{\textsc{completed},\textsc{truncated}\}$, a validation score $v_k$: the \mapm{} of its re-validated
+best checkpoint $w_k$. Trial $k$ may start only if the remaining budget $R_k=B-\sum_{j<k}c_j$ is at least
+$\cmin$, and it is granted $g_k=R_k$. At the end the method selects
+\begin{equation}
+  k^\star=\operatorname*{arg\,max}_{k:\,v_k\ \text{defined}}\; v_k,
+  \label{eq:select}
+\end{equation}
+breaking ties by validation mask mAP50, lower $c_k$ and earlier $k$. The quantity of interest, the test
+\mapm{} of $w_{k^\star}$, is never observed, so every method maximizes $v_{k^\star}$ subject to
+$\sum_k c_k\le B+\delta$; the hard-kill margin $\delta=60$\,s bounds the overrun of the last trial. We use
+$B=1800$\,s, and $\cmin$ is the estimated cost of the cheapest configuration (Section~\ref{sec:protocol}).
+
+\begin{table}[t]
+\caption{Search space (108 configurations) and fixed settings}\label{tab:space}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright}p{1.75cm}>{\raggedright\arraybackslash}p{6.45cm}@{}}
+\toprule
+\multicolumn{2}{@{}l}{\emph{Searched}}\\
+Network & YOLOv8n-seg, YOLOv8s-seg (COCO-pretrained) \\
+Input size & 512, 640 px \\
+Epochs $E$ & 10, 20, 30 \\
+lr0 & $3\cdot10^{-4}$, $10^{-3}$, $3\cdot10^{-3}$ \\
+Augmentation & \emph{light}: no mosaic, scale 0.2, translate 0.05, brightness 0.2;
+  \emph{default} (Ultralytics): mosaic, scale 0.5, translate 0.1, brightness 0.4;
+  \emph{heavy}: mosaic, mixup 0.1, copy-paste 0.3, scale 0.7, translate 0.2, brightness 0.5, rotation
+  $\pm15^\circ$, vertical flip. All: horizontal flip, no hue/saturation jitter (grayscale) \\
+\midrule
+\multicolumn{2}{@{}l}{\emph{Fixed for every trial and method}}\\
+Optimizer & AdamW ($\beta_1=0.937$); 3 warm-up epochs, bias warm-up from 0; linear decay to $0.01\,$lr0 \\
+Batch & 16, nominal 64 by accumulation; halved by Ultralytics after an out-of-memory error in epoch 1
+  (effective batch logged) \\
+Stopping & no early stopping; budget soft stop (Section~\ref{sec:trainer}) \\
+Mosaic & off for the last $\max(1,\lfloor E/4\rfloor)$ epochs \\
+Other & deterministic (not bitwise reproducible on MPS), disk cache, 4 workers, no mask-overlap merging,
+  $\le$1000 detections per image in validation; AMP requested, disabled by Ultralytics on MPS \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Shared Search Loop and Budget Ledger}\label{sec:loop}
+Algorithm~\ref{alg:loop} is the only search loop in the code. Its ledger rules hold for every method: (i)~the
+charged cost is the wall-clock time from spawning the training subprocess to its exit, so start-up, dataset
+checks, training, validation and the final re-validation are all charged; (ii)~failed trials are charged in
+full; (iii)~a proposal outside $\mathcal{X}$ or equal to a trained configuration is rejected before training
+and counted; (iv)~the search ends when $R_k<\cmin$, when the searcher stops, after three consecutive proposal
+failures or after 25 rejections; (v)~LLM time is logged (tokens, latency) but not charged. Because LLM and
+trainer share one machine, a guard waits, uncharged, before each trial until Ollama has unloaded the model. Each search starts with a new searcher seeded with $1000(r+1)$, so no state (lessons,
+TPE study) carries over between searches.
+
+\begin{algorithm}[t]
+\caption{Shared search loop \runsearch{} (every method)}\label{alg:loop}
+\footnotesize
+\begin{algorithmic}[1]
+\Require searcher $\pi$, trainer $\mathcal{T}$, grid $\mathcal{X}$, budget $B$, $\cmin$, repeat $r$
+\State $H\gets[\,]$;\; $k\gets0$;\; $\mathit{spent}\gets0$;\; $n_{\mathrm{rej}}\gets0$
+\While{$B-\mathit{spent}\ge\cmin$ \textbf{and} $n_{\mathrm{rej}}<25$}
+  \State $p\gets\pi.\textsc{Propose}(H,\ \text{budget})$ \Comment{agent: $\le$6 turns}
+  \State \textbf{if} $\pi$ failed \textbf{then} $n_{\mathrm{rej}}{+}{+}$; \textbf{continue} \Comment{3 in a row: end}
+  \State \textbf{if} $p=\textsc{stop}$ \textbf{then break}
+  \State $(x,\mathit{err})\gets\mathcal{X}.\textsc{Validate}(p.\mathit{config})$ \Comment{$x\in H$: duplicate}
+  \State \textbf{if} $\mathit{err}$ \textbf{then} $n_{\mathrm{rej}}{+}{+}$; $\pi.\textsc{Rejected}(\mathit{err})$;
+    \textbf{continue}
+  \State $g\gets B-\mathit{spent}$ \Comment{whole remainder}
+  \State $o\gets\mathcal{T}.\textsc{RunTrial}(x,\ g,\ \mathrm{seed}{=}1000(r{+}1){+}k)$
+  \State $\mathit{spent}\gets\mathit{spent}+o.c$ \Comment{also if failed}
+  \State $\mathit{rec}\gets(x, p.\mathit{plan}, o)$;\; $\pi.\textsc{Observe}(\mathit{rec})$ \Comment{\lr: reflect}
+  \State append $\mathit{rec}$ to $H$;\; $k\gets k+1$
+\EndWhile
+\State \Return best scored $\mathit{rec}\in H$ by Eq.~\eqref{eq:select}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Trainer}\label{sec:trainer}
+Each trial trains a COCO-pretrained Ultralytics YOLOv8-seg model~\cite{jocher2023yolov8} in a fresh subprocess
+with the fixed settings of Table~\ref{tab:space}. The Ultralytics \cd{time} argument would re-plan the
+schedule, so instead a callback at the end of each epoch $e$ logs a curve point (validation \mapm{} and mAP50,
+segmentation losses, time) and requests a \emph{soft stop} if
+$t_e+\bar t+\rho>g_k$, where $t_e$ is the time since spawning, $\bar t$ the mean epoch time and
+$\rho=1.5\max_{e'\le e}t^{\mathrm{val}}_{e'}+10$\,s a reserve derived from the per-epoch validation time
+$t^{\mathrm{val}}$. The worker then re-validates \bestpt{} on the validation split with the same function and
+arguments as the later test evaluation, which yields $v_k$; within a trial, \bestpt{} is the epoch with the
+highest Ultralytics fitness (box plus mask mAP50-95). A process still alive at $g_k+60$\,s is killed with its
+children. Only \textsc{completed} and \textsc{truncated} trials (soft-stopped after at least one epoch) have a
+score; \textsc{failed\_oom}, \textsc{failed\_error} and \textsc{timeout} have none, which the record type
+enforces. The trainer refuses data configurations with a test split.
+
+\subsection{LLM Agent}\label{sec:agent}
+\emph{Planner and state.} The planner is Qwen3.5-9B~\cite{qwen35} (Q4\_K\_M), served by a local Ollama on the
+loopback interface with thinking off, temperature 0.7, top-p 0.8, top-k 20, presence penalty 1.5, a
+16{,}384-token context and seed $1000(r+1)+n$ for the $n$-th call of a search; the model digest is checked,
+prompt truncation is disabled, and the model is unloaded after every call. One call of \cd{propose} is one
+decision: a fresh conversation of a system prompt, a state message and at most six model turns. The system
+prompt gives the objective (the single best validation \mapm{} within the budget), the grid, the trainer facts
+of Table~\ref{tab:space}, the budget rules and the action protocol, but no findings of~\cite{aykut2025cilia}.
+The state message holds the budget, a cost table (estimated GPU-seconds for every network, size and epoch
+count, and whether the run fits), one numeric row per earlier trial (configuration, status, epochs done, cost,
+validation mask mAP50-95 and mAP50, the agent's prediction), the best trial and the errors of a runner
+rejection. Trials are named t00, t01,~\dots, and no image, path, file name, log or exception text reaches the
+LLM (unit-tested); the only errors it sees are written by the validation code.
+
+\emph{Action protocol.} As in ReAct~\cite{yao2023react}, every turn is an action: one JSON object with the keys
+\cd{reasoning}, \cd{action} $\in\{$\checkconfig, \getcurve, \runtrial, \stopact$\}$, \cd{config},
+\cd{trial\_id}, \cd{hypothesis}, \cd{expected\_effect} and \cd{expected\_val\_map}, all required and \cd{null}
+where they do not apply. The schema is passed as Ollama's \cd{format} argument~\cite{ollamaformat}, which
+constrains decoding to these keys and action names, to grid values and to capped string lengths; native tool
+calling is not used because its arguments are not schema-constrained in this Ollama version. The prompt asks
+every \runtrial{} for a falsifiable one-sentence hypothesis relative to an earlier trial, its expected effect
+and a prediction $\hat v_k$ of the validation \mapm; the guardrails only check that hypothesis and expected
+effect are non-empty and that $\hat v_k\in[0,1]$, since the grammar enforces neither numeric ranges nor rules
+across fields. $|\hat v_k-v_k|$ measures calibration, and $\hat v_k$ appears in later state messages.
+
+\emph{Tools and repair.} Only \runtrial{} spends GPU time (Table~\ref{tab:tools}): the read-only tools let the
+agent test a candidate against the loop's own validity and duplicate rule and the remaining budget, or inspect
+an earlier learning curve, before it commits. The cost estimate $\hat c(x)=o+E\,\tau(\text{network},
+\text{size})$ uses the pilot's overhead $o$ and seconds per epoch $\tau$; once a network and size have been
+trained in the search, the observed $\tau$ replaces the prior, and other pairs are scaled by the mean ratio of
+observed to prior values. A reply that is not valid JSON or cannot be executed gets the errors back with a
+request for a corrected object; after two repairs or six turns, \cd{propose} fails, which is counted and costs
+no GPU time.
+
+\begin{table}[t]
+\caption{Agent actions: input, output and guardrails}\label{tab:tools}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright}p{2.3cm}>{\raggedright}p{3.0cm}>{\raggedright\arraybackslash}p{2.9cm}@{}}
+\toprule
+Action (input) & Output & Guardrail \\
+\midrule
+\cd{check\_config} (configuration) & valid?, errors, duplicate of, estimated and remaining GPU-s, fits?
+  & same validity and duplicate rule as the loop; no GPU time \\
+\cd{get\_trial\_curve} (trial id t00,~\dots) & $\le$30 epoch points: val.\ mask mAP50-95, mAP50, seg.\
+  losses, time & this search's trials only; no paths or logs; no GPU time \\
+\cd{run\_trial} (configuration, hypothesis, effect, $\hat v$) & trial record, shown in the next state
+  & in grid, new, plan fields non-empty, $\hat v\in[0,1]$; then Alg.~\ref{alg:loop} \\
+\cd{stop} (--) & ends the search & prompt: unused budget is lost \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{Reflection and lesson memory.} As in Reflexion~\cite{shinn2023reflexion}, \lr{} makes a further
+schema-constrained call in \cd{observe}. Given the plan, the outcome, a curve summary, a comparison with earlier
+trials, the budget, the history and its lessons, it writes a \emph{lesson} of at most 280 characters (one
+reusable rule) and labels its hypothesis as supported, not supported or unclear. The memory keeps the last eight
+lessons, starts empty in every search and is never shared; a failed reflection is skipped. \lnr{} makes no call
+in \cd{observe}, and its decision prompts equal those of \lr{} (unit-tested) except for a paragraph announcing
+reflection and the lesson section; the support labels are stored for the analysis but never shown. The ablation
+thus removes exactly the written lessons, while both variants keep the same numeric history and tools.
+
+\subsection{Baselines}\label{sec:baselines}
+Random search~\cite{bergstra2012random} draws uniformly \emph{without replacement} from the untried
+configurations. TPE~\cite{bergstra2011tpe} uses Optuna 5.1.0~\cite{akiba2019optuna} with one categorical
+distribution per dimension, the multivariate option and three startup trials instead of the default ten, since a
+search fits only about \todo{8--12} trials; failed trials are reported as failed. If TPE suggests a trained
+configuration, it is told the earlier outcome and asked again, at no cost; after 100 such suggestions in a row an
+untried configuration is drawn at random. TPE sees configuration--score pairs, Random only which configurations
+were tried, so the methods differ in how they choose and in the information they use
+(Section~\ref{sec:confounds}).

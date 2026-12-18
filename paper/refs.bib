@@ -1,0 +1,381 @@
+% refs.bib - every entry was checked on 2026-12-18 against the primary source named in its "source" comment
+% (publisher / proceedings page, DOI record at Crossref, PubMed, arXiv API, official model card or release).
+% IEEEtran.bst does not print a doi field, so DOIs are repeated in "note". Titles are in sentence case
+% (IEEE style); braces protect acronyms. Fields not confirmed on a primary source are omitted, not guessed.
+
+% ---------------------------------------------------------------- previous study and cilia
+% source: the report itself (dated 21 Nov. 2025; authors as printed). Not publicly available.
+@unpublished{aykut2025cilia,
+  author = {Tar{\i}k Ziya Aykut and {\.I}smail K{\i}l{\i}{\c{c}}},
+  title  = {Detection and segmentation of cilia structures in microscopic video images using deep learning},
+  note   = {Unpublished project report},
+  month  = nov,
+  year   = {2025}
+}
+
+% source: https://proceedings.scipy.org/articles/HXCJ6205 ; Crossref 10.25080/HXCJ6205 (pages 29-38)
+@inproceedings{vaezi2024cilia,
+  author    = {Seyed Alireza Vaezi and Shannon Quinn},
+  title     = {Training a supervised cilia segmentation model from self-supervision},
+  booktitle = {Proceedings of the 23rd Python in Science Conference (SciPy)},
+  pages     = {29--38},
+  year      = {2024},
+  doi       = {10.25080/HXCJ6205},
+  note      = {doi: 10.25080/HXCJ6205}
+}
+
+% source: PubMed 26246169 ; Crossref 10.1126/scitranslmed.aaa1233
+@article{quinn2015cilia,
+  author  = {Shannon P. Quinn and Maliha J. Zahid and John R. Durkin and Richard J. Francis and Cecilia W. Lo
+             and S. Chakra Chennubhotla},
+  title   = {Automated identification of abnormal respiratory ciliary motion in nasal biopsies},
+  journal = {Sci. Transl. Med.},
+  volume  = {7},
+  number  = {299},
+  month   = aug,
+  year    = {2015},
+  doi     = {10.1126/scitranslmed.aaa1233},
+  note    = {Art. no. 299ra124, doi: 10.1126/scitranslmed.aaa1233}
+}
+
+% source: PubMed 28698599 ; Crossref 10.1038/nrm.2017.60
+@article{reiter2017ciliopathies,
+  author  = {Jeremy F. Reiter and Michel R. Leroux},
+  title   = {Genes and molecular pathways underpinning ciliopathies},
+  journal = {Nat. Rev. Mol. Cell Biol.},
+  volume  = {18},
+  number  = {9},
+  pages   = {533--547},
+  month   = sep,
+  year    = {2017},
+  doi     = {10.1038/nrm.2017.60},
+  note    = {doi: 10.1038/nrm.2017.60}
+}
+
+% source: PubMed 33288961 ; Crossref 10.1038/s41592-020-01008-z (online 7 Dec. 2020, issue Feb. 2021)
+@article{isensee2021nnunet,
+  author  = {Fabian Isensee and Paul F. Jaeger and Simon A. A. Kohl and Jens Petersen and Klaus H. Maier-Hein},
+  title   = {{nnU-Net}: A self-configuring method for deep learning-based biomedical image segmentation},
+  journal = {Nat. Methods},
+  volume  = {18},
+  number  = {2},
+  pages   = {203--211},
+  month   = feb,
+  year    = {2021},
+  doi     = {10.1038/s41592-020-01008-z},
+  note    = {doi: 10.1038/s41592-020-01008-z}
+}
+
+% ---------------------------------------------------------------- classical HPO
+% source: https://www.jmlr.org/papers/v13/bergstra12a.html
+@article{bergstra2012random,
+  author  = {James Bergstra and Yoshua Bengio},
+  title   = {Random search for hyper-parameter optimization},
+  journal = {J. Mach. Learn. Res.},
+  volume  = {13},
+  number  = {10},
+  pages   = {281--305},
+  year    = {2012}
+}
+
+% source: https://papers.nips.cc/paper_files/paper/2011/hash/86e8f7ab32cfd12577bc2619bc635690-Abstract.html
+% (the official record gives no page numbers, so none are given here)
+@inproceedings{bergstra2011tpe,
+  author    = {James S. Bergstra and R{\'e}mi Bardenet and Yoshua Bengio and Bal{\'a}zs K{\'e}gl},
+  title     = {Algorithms for hyper-parameter optimization},
+  booktitle = {Advances in Neural Information Processing Systems 24 (NIPS)},
+  year      = {2011}
+}
+
+% source: Crossref 10.1145/3292500.3330701 ; full title from arXiv:1907.10902
+@inproceedings{akiba2019optuna,
+  author    = {Takuya Akiba and Shotaro Sano and Toshihiko Yanase and Takeru Ohta and Masanori Koyama},
+  title     = {Optuna: A next-generation hyperparameter optimization framework},
+  booktitle = {Proceedings of the 25th ACM SIGKDD International Conference on Knowledge Discovery \& Data
+               Mining (KDD)},
+  publisher = {ACM},
+  pages     = {2623--2631},
+  year      = {2019},
+  doi       = {10.1145/3292500.3330701},
+  note      = {doi: 10.1145/3292500.3330701}
+}
+
+% source: https://www.jmlr.org/papers/v18/16-558.html
+@article{li2018hyperband,
+  author  = {Lisha Li and Kevin Jamieson and Giulia DeSalvo and Afshin Rostamizadeh and Ameet Talwalkar},
+  title   = {Hyperband: A novel bandit-based approach to hyperparameter optimization},
+  journal = {J. Mach. Learn. Res.},
+  volume  = {18},
+  number  = {185},
+  pages   = {1--52},
+  year    = {2018}
+}
+
+% source: https://proceedings.mlr.press/v80/falkner18a.html
+@inproceedings{falkner2018bohb,
+  author    = {Stefan Falkner and Aaron Klein and Frank Hutter},
+  title     = {{BOHB}: Robust and efficient hyperparameter optimization at scale},
+  booktitle = {Proceedings of the 35th International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {80},
+  publisher = {PMLR},
+  pages     = {1437--1446},
+  year      = {2018}
+}
+
+% ---------------------------------------------------------------- LLMs for HPO / optimisation
+% source: arXiv API, arXiv:2312.04528 (v1 7 Dec. 2023, v2 11 Nov. 2024); no peer-reviewed venue listed
+@misc{zhang2023llmhpo,
+  author       = {Michael R. Zhang and Nishkrit Desai and Juhan Bae and Jonathan Lorraine and Jimmy Ba},
+  title        = {Using large language models for hyperparameter optimization},
+  howpublished = {arXiv preprint arXiv:2312.04528},
+  month        = dec,
+  year         = {2023}
+}
+
+% source: https://proceedings.iclr.cc/paper_files/paper/2024/hash/84b8d9fcb4e262fcd429544697e1e720-Abstract-Conference.html
+@inproceedings{liu2024llambo,
+  author    = {Tennison Liu and Nicol{\'a}s Astorga and Nabeel Seedat and Mihaela {van der Schaar}},
+  title     = {Large language models to enhance {Bayesian} optimization},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  pages     = {31252--31284},
+  year      = {2024}
+}
+
+% source: https://proceedings.iclr.cc/paper_files/paper/2024/hash/3339f19c5fcee3ad74502947a32be9e6-Abstract-Conference.html
+@inproceedings{yang2024opro,
+  author    = {Chengrun Yang and Xuezhi Wang and Yifeng Lu and Hanxiao Liu and Quoc V. Le and Denny Zhou and
+               Xinyun Chen},
+  title     = {Large language models as optimizers},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  pages     = {12028--12068},
+  year      = {2024}
+}
+
+% source: https://proceedings.mlr.press/v280/liu25c.html
+@inproceedings{liu2025agenthpo,
+  author    = {Siyi Liu and Chen Gao and Yong Li},
+  title     = {{AgentHPO}: Large language model agent for hyper-parameter optimization},
+  booktitle = {Proceedings of the Conference on Parsimony and Learning (CPAL)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {280},
+  publisher = {PMLR},
+  pages     = {1146--1169},
+  year      = {2025}
+}
+
+% source: arXiv API, arXiv:2606.21641 (v1 19 Jun. 2026, v2 26 Jun. 2026); preprint, not peer reviewed
+@misc{rodrigues2026llmhpo,
+  author       = {Carson Rodrigues and Oysturn Vas and Isaiah Abner DCosta and Nithish Kumar Prabhakaran},
+  title        = {When is an {LLM} worth it for hyperparameter optimization? {A} budget-matched study on tabular
+                  data finds the warm-start is a default configuration, not the model},
+  howpublished = {arXiv preprint arXiv:2606.21641},
+  month        = jun,
+  year         = {2026}
+}
+
+% source: arXiv API, arXiv:2606.25207 (v1 23 Jun. 2026); preprint, not peer reviewed
+@misc{guo2026asap,
+  author       = {Taicheng Guo and Haomin Zhuang and Kehan Guo and Yujun Zhou and Nitesh V. Chawla and Olaf Wiest
+                  and Xiangliang Zhang},
+  title        = {{ASAP}: Agent-system co-design for wall-clock-centered auto {HPO} research for {ML} experiments},
+  howpublished = {arXiv preprint arXiv:2606.25207},
+  month        = jun,
+  year         = {2026}
+}
+
+% source: arXiv API, arXiv:2610.21246 (v1 15 Oct. 2026); preprint, not peer reviewed
+@misc{chen2026fgssbo,
+  author       = {Hao Chen and Ziyang Ling and Ronald X. Xu and Mingzhai Sun},
+  title        = {{FGSS-BO}: Feedback-guided hypothesis management for {LLM}-based {Bayesian} optimization},
+  howpublished = {arXiv preprint arXiv:2610.21246},
+  month        = oct,
+  year         = {2026}
+}
+
+% ---------------------------------------------------------------- agents and agents for ML experimentation
+% source: https://iclr.cc/virtual/2023/poster/11003 (authors, ICLR 2023 poster); arXiv:2210.03629 v3 = camera-ready
+@inproceedings{yao2023react,
+  author    = {Shunyu Yao and Jeffrey Zhao and Dian Yu and Nan Du and Izhak Shafran and Karthik Narasimhan and
+               Yuan Cao},
+  title     = {{ReAct}: Synergizing reasoning and acting in language models},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  year      = {2023}
+}
+
+% source: Crossref 10.52202/075280-0377 (NeurIPS 36 proceedings; 5 authors there, the arXiv v4 lists 6)
+@inproceedings{shinn2023reflexion,
+  author    = {Noah Shinn and Federico Cassano and Ashwin Gopinath and Karthik Narasimhan and Shunyu Yao},
+  title     = {Reflexion: Language agents with verbal reinforcement learning},
+  booktitle = {Advances in Neural Information Processing Systems 36 (NeurIPS)},
+  pages     = {8634--8652},
+  year      = {2023},
+  doi       = {10.52202/075280-0377},
+  note      = {doi: 10.52202/075280-0377}
+}
+
+% source: Crossref 10.1609/aaai.v38i17.29936 ; arXiv:2308.10144 ("Accepted by AAAI-24")
+@inproceedings{zhao2024expel,
+  author    = {Andrew Zhao and Daniel Huang and Quentin Xu and Matthieu Lin and Yong-Jin Liu and Gao Huang},
+  title     = {{ExpeL}: {LLM} agents are experiential learners},
+  booktitle = {Proceedings of the AAAI Conference on Artificial Intelligence},
+  volume    = {38},
+  number    = {17},
+  pages     = {19632--19642},
+  year      = {2024},
+  doi       = {10.1609/aaai.v38i17.29936},
+  note      = {doi: 10.1609/aaai.v38i17.29936}
+}
+
+% source: https://proceedings.mlr.press/v235/huang24y.html
+@inproceedings{huang2024mlagentbench,
+  author    = {Qian Huang and Jian Vora and Percy Liang and Jure Leskovec},
+  title     = {{MLAgentBench}: Evaluating language agents on machine learning experimentation},
+  booktitle = {Proceedings of the 41st International Conference on Machine Learning (ICML)},
+  series    = {Proceedings of Machine Learning Research},
+  volume    = {235},
+  publisher = {PMLR},
+  pages     = {20271--20309},
+  year      = {2024}
+}
+
+% source: https://proceedings.iclr.cc/paper_files/paper/2025/hash/7e3767db483c942b883eb4f8cfb74e31-Abstract-Conference.html
+% (author order as in the official ICLR BibTeX)
+@inproceedings{chan2025mlebench,
+  author    = {Jun Shern Chan and Neil Chowdhury and Oliver Jaffe and James Aung and Dane Sherburn and Evan Mays
+               and Giulio Starace and Kevin Liu and Leon Maksin and Tejal Patwardhan and Aleksander Madry and
+               Lilian Weng},
+  title     = {{MLE-bench}: Evaluating machine learning agents on machine learning engineering},
+  booktitle = {Proceedings of the International Conference on Learning Representations (ICLR)},
+  pages     = {50466--50494},
+  year      = {2025}
+}
+
+% source: arXiv API, arXiv:2502.13138 (v1 18 Feb. 2025); no peer-reviewed venue listed
+@misc{jiang2025aide,
+  author       = {Zhengyao Jiang and Dominik Schmidt and Dhruv Srikanth and Dixing Xu and Ian Kaplan and Deniss
+                  Jacenko and Yuxiang Wu},
+  title        = {{AIDE}: {AI}-driven exploration in the space of code},
+  howpublished = {arXiv preprint arXiv:2502.13138},
+  month        = feb,
+  year         = {2025}
+}
+
+% ---------------------------------------------------------------- evaluation methodology
+% source: Crossref 10.1016/j.patter.2023.100804 ; leakage type L3.2 checked in arXiv:2207.07048
+@article{kapoor2023leakage,
+  author  = {Sayash Kapoor and Arvind Narayanan},
+  title   = {Leakage and the reproducibility crisis in machine-learning-based science},
+  journal = {Patterns},
+  volume  = {4},
+  number  = {9},
+  month   = sep,
+  year    = {2023},
+  doi     = {10.1016/j.patter.2023.100804},
+  note    = {Art. no. 100804, doi: 10.1016/j.patter.2023.100804}
+}
+
+% source: official BibTeX at https://mlsys.org/paper_files/paper/2021/file/0184b0cd3cfb185989f858a1d9f5c1eb-Bibtex.bib
+@inproceedings{bouthillier2021variance,
+  author    = {Xavier Bouthillier and Pierre Delaunay and Mirko Bronzi and Assya Trofimov and Brennan Nichyporuk
+               and Justin Szeto and Nazanin {Mohammadi Sepahvand} and Edward Raff and Kanika Madan and Vikram
+               Voleti and Samira {Ebrahimi Kahou} and Vincent Michalski and Tal Arbel and Chris Pal and Gael
+               Varoquaux and Pascal Vincent},
+  title     = {Accounting for variance in machine learning benchmarks},
+  booktitle = {Proceedings of Machine Learning and Systems (MLSys)},
+  volume    = {3},
+  pages     = {747--769},
+  year      = {2021}
+}
+
+% source: Crossref 10.1007/978-3-319-10602-1_48 (chapter, pp. 740-755) and 10.1007/978-3-319-10602-1 (book:
+% ECCV 2014 Part V, editors, Springer International Publishing). The LNCS volume number could not be read
+% from a primary page and is therefore omitted. NOTE: this paper introduces the dataset; the AP averaged over
+% IoU 0.50:0.05:0.95 is defined on the COCO evaluation page (cocoeval below), not in this paper.
+@inproceedings{lin2014coco,
+  author    = {Tsung-Yi Lin and Michael Maire and Serge Belongie and James Hays and Pietro Perona and Deva
+               Ramanan and Piotr Doll{\'a}r and C. Lawrence Zitnick},
+  title     = {Microsoft {COCO}: Common objects in context},
+  booktitle = {Computer Vision -- ECCV 2014, Part V},
+  editor    = {David Fleet and Tomas Pajdla and Bernt Schiele and Tinne Tuytelaars},
+  series    = {Lecture Notes in Computer Science},
+  publisher = {Springer},
+  address   = {Cham},
+  pages     = {740--755},
+  year      = {2014},
+  doi       = {10.1007/978-3-319-10602-1_48},
+  note      = {doi: 10.1007/978-3-319-10602-1\_48}
+}
+
+% source: https://cocodataset.org/#detection-eval (page source dataset/detection-eval.htm: "AP at
+% IoU=.50:.05:.95 (primary challenge metric)"; box and mask metrics identical except for the IoU computation)
+@misc{cocoeval,
+  key          = {COCO},
+  title        = {{COCO} detection evaluation},
+  howpublished = {COCO website},
+  year         = {2026},
+  url          = {https://cocodataset.org/#detection-eval},
+  note         = {Accessed: Dec. 18, 2026}
+}
+
+% ---------------------------------------------------------------- software and model
+% source: https://docs.ultralytics.com/models/yolov8/ (recommended citation: software, v8.0.0, 2023, AGPL-3.0;
+% Ultralytics publishes no paper for YOLOv8). Package version used here: PyPI ultralytics 8.4.239.
+@misc{jocher2023yolov8,
+  author       = {Glenn Jocher and Ayush Chaurasia and Jing Qiu},
+  title        = {Ultralytics {YOLOv8}},
+  howpublished = {Software, AGPL-3.0},
+  year         = {2023},
+  url          = {https://github.com/ultralytics/ultralytics},
+  note         = {Version 8.0.0; this work uses version 8.4.239}
+}
+
+% source: model card https://huggingface.co/Qwen/Qwen3.5-9B (Apache-2.0; its "Citation" section recommends the
+% blog entry below). No technical report on arXiv is referenced by the card.
+@misc{qwen35,
+  author       = {{Qwen Team}},
+  title        = {{Qwen3.5}: Towards native multimodal agents},
+  howpublished = {Blog post},
+  month        = feb,
+  year         = {2026},
+  url          = {https://qwen.ai/blog?id=qwen3.5},
+  note         = {Model card of Qwen3.5-9B: \url{https://huggingface.co/Qwen/Qwen3.5-9B}. Accessed: Dec. 18, 2026}
+}
+
+% source: GitHub release https://github.com/ollama/ollama/releases/tag/v0.40.21 (published 4 Dec. 2026;
+% repository licence MIT); local server reports {"version":"0.40.21"}
+@misc{ollama,
+  author       = {{Ollama}},
+  title        = {Ollama},
+  howpublished = {Software, version 0.40.21, MIT License},
+  month        = dec,
+  year         = {2026},
+  url          = {https://github.com/ollama/ollama},
+  note         = {Release v0.40.21. Accessed: Dec. 18, 2026}
+}
+
+% source: https://docs.ollama.com/capabilities/structured-outputs ("Provide a JSON schema to the format field")
+@misc{ollamaformat,
+  author       = {{Ollama}},
+  title        = {Structured outputs},
+  howpublished = {Ollama documentation},
+  year         = {2026},
+  url          = {https://docs.ollama.com/capabilities/structured-outputs},
+  note         = {Accessed: Dec. 18, 2026}
+}
+
+% source: Crossref 10.1038/s41592-019-0612-7 (checked Dec. 18, 2026). Cited only as the development/timing proxy.
+@article{caicedo2019dsb,
+  author  = {Juan C. Caicedo and Allen Goodman and Kyle W. Karhohs and Beth A. Cimini and Jeanelle Ackerman and
+             Marzieh Haghighi and CherKeng Heng and Tim Becker and Minh Doan and Claire McQuin and Mohammad Rohban
+             and Shantanu Singh and Anne E. Carpenter},
+  title   = {Nucleus segmentation across imaging experiments: the 2018 {Data Science Bowl}},
+  journal = {Nature Methods},
+  volume  = {16},
+  number  = {12},
+  pages   = {1247--1253},
+  month   = dec,
+  year    = {2019},
+  doi     = {10.1038/s41592-019-0612-7},
+  note    = {doi: 10.1038/s41592-019-0612-7}
+}

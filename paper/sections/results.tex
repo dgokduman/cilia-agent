@@ -1,0 +1,130 @@
+% V Results. Every number is a placeholder until the frozen test evaluation (tag results-v1).
+% Tables/figures come from scripts/make_figures.py: results/main_v1/tables/*.tex and results/main_v1/figures/*.pdf.
+% The interpretation sentences below were written before the results and must not be bent to fit them.
+\section{Results}\label{sec:results}
+
+\subsection{Main Comparison (RQ1)}\label{sec:main}
+Table~\ref{tab:main} reports the test scores of the selected models and the resources used. \todo{Ranking of
+the methods by mean test \mapm; whether the paired differences of \lr{} and \lnr{} to TPE and Random have the same
+sign in all three repeats; their size relative to the spread between repeats.} The references show what one fixed
+50-epoch configuration reaches without search and are read by the rule of Section~\ref{sec:analysis}. The
+previous study reported a mAP50-95 of 0.317 on the same external set, without stating whether for boxes or
+masks, with another split, platform and 50--100 epochs~\cite{aykut2025cilia}; it is not comparable.
+
+\begin{table*}[t]
+\caption{Main results: test scores of the selected models (mean $\pm$ std over $R=3$ repeats; values of
+repeats 0/1/2) and resources per search. Val.: selection score. GPU-min: charged GPU time (budget $B=30$).
+F/T/R: failed, truncated, rejected (sum of three searches). Wall: elapsed time per search incl.\ LLM time.}\label{tab:main}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lcccccrcccc@{}}
+\toprule
+& \multicolumn{2}{c}{Test mask mAP50-95} & Test mask & Val.\ mask & & & & \multicolumn{2}{c}{LLM per search}
+  & Wall \\
+\cmidrule(lr){2-3}\cmidrule(lr){9-10}
+Method & mean $\pm$ std & repeats 0/1/2 & mAP50 & mAP50-95 & GPU-min & Trials & F/T/R & tokens (k) & min & min \\
+\midrule
+\lr{} (reflection) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & \todo{n} & \todo{x.x} & \todo{xx} \\
+\lnr{} (ablation) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & \todo{n} & \todo{x.x} & \todo{xx} \\
+Random search & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & -- & -- & \todo{xx} \\
+TPE & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x} & \todo{n} & \todo{n/n/n} & -- & -- & \todo{xx} \\
+\midrule
+Ref.\ defaults (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
+Ref.\ manual (3 seeds) & \todo{.xxx $\pm$ .xxx} & \todo{.xxx/.xxx/.xxx} & \todo{.xxx $\pm$ .xxx}
+  & \todo{.xxx $\pm$ .xxx} & \todo{xx.x}$^{a}$ & 3 & \todo{n}/--/-- & -- & -- & -- \\
+\bottomrule
+\multicolumn{11}{@{}l}{\scriptsize $^{a}$GPU-min per seed (one 50-epoch run), not part of any budget; compare
+with $B=30$. Paired differences per repeat: \todo{in the text or as an extra row}.}
+\end{tabular}
+\end{table*}
+
+\subsection{Any-Time Behavior}\label{sec:anytime}
+Fig.~\ref{fig:anytime} shows how quickly each method approaches its final selection. A lead of the agents
+mainly within their first trials is more consistent with prior knowledge of reasonable YOLO settings than with
+learning from feedback; a lead that grows later in the search would point to the use of feedback.
+\todo{Observed pattern.}
+
+\begin{figure}[t]
+\centering
+% replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f1_anytime.pdf}
+\figbox{0.95\columnwidth}{4.3cm}{Any-time curves: best validation mask mAP50-95 so far vs.\ charged GPU time
+(0--1800\,s) for the four methods; step line = mean, band = min--max over repeats (\cd{f1\_anytime}).}
+\caption{Best validation \mapm{} found so far as a function of charged GPU time (mean and min--max over three
+repeats). \todo{One sentence on the observed pattern.}}
+\label{fig:anytime}
+\end{figure}
+
+\subsection{Validation Versus Test}\label{sec:valtest}
+Fig.~\ref{fig:valtest} compares the validation and test scores of each selected model. Keeping the maximum of
+several noisy validation scores is optimistic, more so with more trials, so a drop from validation to test
+reflects selection optimism or a shift to the external videos; differences between methods in this drop
+matter more than its size. \todo{Observed drop per method.}
+
+\begin{figure}[t]
+\centering
+% replace by: \includegraphics[width=\columnwidth]{../results/main_v1/figures/f2_val_vs_test.pdf}
+\figbox{0.95\columnwidth}{4.3cm}{Per method and reference: validation (open) and test (filled) mask
+mAP50-95 of the selected model, one connected pair per repeat; bars = means (\cd{f2\_val\_vs\_test}).}
+\caption{Validation (open) and test (filled) \mapm{} of the selected model of each search, one connected pair
+per repeat; bars mark the means. \todo{One sentence on the observed drop.}}
+\label{fig:valtest}
+\end{figure}
+
+\subsection{Reflection (RQ2) and Agent Diagnostics}\label{sec:diag}
+The paired differences between \lr{} and \lnr{} in Table~\ref{tab:main} \todo{values per repeat} answer RQ2 for
+this setting; a null result is informative too, since the ablation removes only the written lessons.
+Table~\ref{tab:diag} shows whether reflection changed how the agent decided and how reliable both variants were.
+Invalid actions are well-formed under constrained decoding but unusable; MAE and Spearman's $\rho$ compare each
+prediction $\hat v$ with the achieved $v$; the support labels are the agent's own judgment, not evidence.
+\todo{Key values.}
+
+\begin{table}[t]
+\caption{Agent diagnostics per search (mean over three repeats; calibration pooled over all completed trials)}
+\label{tab:diag}
+\centering\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& \lr & \lnr & Random & TPE \\
+\midrule
+Decisions (trials + rejections) & \todo{n} & \todo{n} & \todo{n} & \todo{n} \\
+Invalid actions\,/\,repairs per dec.$^{a}$ & \todo{.xx/.xx} & \todo{.xx/.xx} & -- & -- \\
+Proposal\,/\,reflection failures & \todo{n/n} & \todo{n}/-- & -- & -- \\
+Duplicate proposals$^{b}$ & \todo{n} & \todo{n} & 0 & \todo{n}$^{b}$ \\
+Decisions with \checkconfig{} & \todo{xx\%} & \todo{xx\%} & -- & -- \\
+Prediction MAE\,/\,Spearman $\rho$ & \todo{.xx/.xx} & \todo{.xx/.xx} & -- & -- \\
+Hypothesis supported (y/n/u) & \todo{n/n/n} & -- & -- & -- \\
+Truncated\,/\,reduced-batch trials & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} & \todo{xx\%/n} \\
+Budget used & \todo{xx\%} & \todo{xx\%} & \todo{xx\%} & \todo{xx\%} \\
+LLM seconds per decision$^{a}$ & \todo{xx} & \todo{xx} & -- & -- \\
+\bottomrule
+\multicolumn{5}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$For \lr{} including the reflection calls; an
+unusable reflection reply counts as an invalid action. $^{b}$Rejected by the loop; Random never repeats by
+design, and TPE's repeats (number given) are answered inside the searcher and never reach the loop.}
+\end{tabular}
+\end{table}
+
+\subsection{Decision Trace}\label{sec:trace}
+Table~\ref{tab:trace} reproduces an excerpt of one \lr{} search, chosen by the rule fixed in
+\cd{protocol-v1} (\todo{rule, e.g., the repeat whose selected validation score is the median}), verbatim from
+the log; the full trace is in the repository. It shows whether and how a lesson is taken up in the next
+decision; a single trace illustrates the mechanism and is not evidence about the method. \todo{Two sentences
+describing the trace.}
+
+\begin{table}[t]
+\caption{Decision trace excerpt of one \lr{} search (repeat \todo{r}): expectation, measurement and the
+stored lesson; text verbatim, long entries shortened}\label{tab:trace}
+\centering\footnotesize
+% Put ONLY a tabular here (3-4 rows; columns: trial and configuration | hypothesis and lesson | expected and
+% achieved val. mask mAP50-95). Do not \input the output of cilia_agent.analysis.trace.to_latex as it is: it
+% emits a complete table* with its own caption and label (a float inside this float does not compile) and
+% two p{6.2cm} columns that are too wide for one column.
+\figbox{0.95\columnwidth}{3.2cm}{3--4 rows of one \lr{} search: trial and configuration
+(network/size/epochs/lr0/augmentation), hypothesis, predicted and achieved validation mask mAP50-95
+(truncated trials marked) and the lesson written afterwards, verbatim from \cd{trials.jsonl}.}
+\end{table}

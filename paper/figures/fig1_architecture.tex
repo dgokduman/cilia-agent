@@ -1,0 +1,147 @@
+% Fig. 1: architecture of the agent loop (vector, TikZ). Compile standalone:
+%   cd paper/figures && pdflatex fig1_architecture.tex
+% main.tex includes the resulting fig1_architecture.pdf at \textwidth (figure*); the PDF is committed so the
+% paper builds without the helvetic font package. Labels mirror the code:
+%   agent/{llm_searcher,actions,tools,memory}.py, core/{runner,budget}.py,
+%   trainers/{ultralytics_trainer,_train_worker}.py, searchers/{random_search,tpe}.py, eval/{freeze,test_eval}.py
+\documentclass[tikz,border=1pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{amsmath}
+\usetikzlibrary{arrows.meta,calc}
+
+% one hue per role; white boxes on light tints keep text contrast high in print and grayscale
+\definecolor{agent}{HTML}{1F5A96}\definecolor{agentbg}{HTML}{EDF3FA}
+\definecolor{loopc}{HTML}{404040}\definecolor{loopbg}{HTML}{F2F2F2}
+\definecolor{base}{HTML}{A85500}\definecolor{basebg}{HTML}{FCF1E6}
+\definecolor{refl}{HTML}{6F3A96}\definecolor{reflbg}{HTML}{F5EEFA}
+\definecolor{lockc}{HTML}{A11D1D}\definecolor{lockbg}{HTML}{FBECEC}
+\definecolor{ink}{HTML}{222222}
+
+\newcommand{\ttl}[1]{{\footnotesize\bfseries #1}}
+\newcommand{\cd}[1]{\texttt{#1}}
+\newcommand{\vv}[1]{\textit{#1}}
+
+\newsavebox{\lockbox}
+\sbox{\lockbox}{\tikz[line width=0.7pt, baseline=0pt]{%
+  \draw[lockc] (0.0,0.13) -- (0.0,0.17) arc[start angle=180, end angle=0, radius=0.075] -- (0.15,0.13);
+  \filldraw[draw=lockc, fill=lockc, rounded corners=0.5pt] (-0.045,-0.01) rectangle (0.195,0.145);
+  \fill[white] (0.075,0.065) circle (0.028);}}
+
+\begin{document}
+\begin{tikzpicture}[x=1cm, y=1cm, font=\sffamily\scriptsize, text=ink,
+  box/.style={draw, rounded corners=2pt, line width=0.6pt, align=center, inner sep=1.5pt, fill=white},
+  abox/.style={box, draw=agent},
+  lbox/.style={box, draw=loopc},
+  bbox/.style={box, draw=base, fill=basebg},
+  rbox/.style={box, draw=refl, dashed, fill=reflbg},
+  tbox/.style={box, draw=lockc, line width=1.1pt, fill=lockbg},
+  arr/.style={-{Stealth[length=4.2pt, width=3.2pt]}, line width=0.65pt, draw=ink},
+  rarr/.style={arr, draw=refl, dashed},
+  lab/.style={inner sep=1pt, font=\sffamily\scriptsize},
+  rtitle/.style={font=\sffamily\footnotesize\bfseries, inner sep=2pt},
+  top/.style={minimum height=1.7cm},
+  mid/.style={minimum height=1.7cm},
+  bot/.style={minimum height=1.0cm},
+]
+% rows (centres): top 4.9, middle 2.45, bottom 0.65
+% ---------------------------------------------------------------- regions
+\fill[rounded corners=4pt, agentbg] (0,0) rectangle (8.3,6.95);
+\fill[rounded corners=4pt, loopbg] (9.55,0) rectangle (14.6,6.15);
+\fill[rounded corners=4pt, loopbg] (14.85,0) rectangle (18.0,6.15);
+\node[rtitle, text=agent, anchor=north west] at (0.05,6.95) {LLM agent (a searcher): \cd{propose()}, \cd{observe()}};
+\node[rtitle, text=loopc, anchor=north east] at (14.6,6.15) {Shared loop \cd{run\_search}};
+\node[rtitle, text=loopc, anchor=north west] at (14.9,6.15) {Selection and test};
+
+% ---------------------------------------------------------------- agent: one decision
+\node[abox, top, minimum width=2.2cm, text width=2.1cm] (S) at (1.25,4.9)
+  {\ttl{State prompt}\\[2pt] budget, cost table\\ numeric history \vv{H}\\ runner errors\\ {\color{refl}LESSONS (LLM+R)}};
+\node[abox, top, minimum width=2.2cm, text width=2.1cm] (P) at (3.95,4.9)
+  {\ttl{LLM planner}\\[2pt] Qwen3.5-9B (Q4)\\ local Ollama\\ JSON-schema-\\ constrained};
+\node[abox, top, minimum width=2.3cm, text width=2.2cm] (Q) at (7.0,4.9)
+  {\ttl{Guardrails}\\[2pt] in space? new?\\ plan complete?\\ $\leq$\,2 repairs\\ $\leq$\,6 turns};
+
+\node[abox, mid, minimum width=5.2cm] (T) at (5.55,2.45) {};
+\node[anchor=north, inner sep=2.5pt] at (T.north) {\ttl{Read-only tools} (no GPU time)};
+\node[abox, minimum width=2.45cm, minimum height=1.05cm, text width=2.35cm, fill=agentbg] (T1) at (4.25,2.2)
+  {\cd{check\_config}\\[1pt] valid? duplicate?\\ est.\ cost, fits?};
+\node[abox, minimum width=2.45cm, minimum height=1.05cm, text width=2.35cm, fill=agentbg] (T2) at (6.85,2.2)
+  {\cd{get\_trial\_curve}\\[1pt] per-epoch val mAP\\ and seg.\ losses};
+
+\node[rbox, bot, minimum width=2.3cm, text width=2.25cm] (M) at (1.3,0.65)
+  {\ttl{Lesson memory}\\[1pt] last 8 lessons\\ new per search};
+\node[rbox, bot, minimum width=2.8cm, text width=2.7cm] (F) at (4.35,0.65)
+  {\ttl{Reflection call}\\[1pt] lesson $\leq$\,280 chars\\ hypothesis supported?};
+
+% ---------------------------------------------------------------- baselines (plug into the same loop)
+\node[bbox, minimum width=4.65cm, minimum height=0.85cm, text width=4.55cm] (B) at (12.075,6.6)
+  {\ttl{Baselines} (cost-unaware)\\[1pt] random search $\cdot$ Optuna TPE};
+
+% ---------------------------------------------------------------- shared loop
+\node[lbox, top, minimum width=2.0cm, text width=1.9cm] (V) at (10.75,4.9)
+  {\ttl{Validate}\\[2pt] in space, new?\\ else reject,\\ no GPU used};
+\node[lbox, top, minimum width=2.2cm, text width=2.1cm] (G) at (13.3,4.9)
+  {\ttl{Budget ledger}\\[2pt] 1800 GPU-s\\ grant: remaining\\ end below \vv{c}\textsubscript{min}};
+\node[lbox, mid, minimum width=4.65cm, text width=4.55cm] (TR) at (12.075,2.45)
+  {\ttl{Trainer subprocess}\\[2pt] YOLOv8-seg (Ultralytics), MPS\\ soft stop before \vv{g} is exceeded\\
+   hard kill at \vv{g}\,+\,60\,s\\ score \vv{v}: re-validated \cd{best.pt}};
+\node[lbox, bot, minimum width=4.65cm, text width=4.55cm] (R) at (12.075,0.65)
+  {\ttl{TrialRecord}\\[1pt] config, plan, status, \vv{v}, curve, cost \vv{c}};
+
+% ---------------------------------------------------------------- selection and test
+\node[lbox, top, minimum width=2.8cm, text width=2.7cm] (K) at (16.425,4.9)
+  {\ttl{Selection}\\[2pt] highest val mask\\ mAP50-95\\ per search;\\ no retraining};
+\node[lbox, mid, minimum width=2.8cm, text width=2.7cm] (Z) at (16.425,2.45)
+  {\ttl{Freeze}\\[2pt] \cd{selections.json}\\ + weights SHA-256\\ git tag\\ \cd{selections-frozen}};
+\node[tbox, bot, minimum width=2.8cm, text width=2.7cm] (X) at (16.425,0.65)
+  {\usebox{\lockbox}\,\ttl{Test set}\\[1pt] held-out test videos,\\ evaluated once};
+
+% ---------------------------------------------------------------- arrows: one decision (<= 6 turns)
+\draw[arr] (S.east) -- (P.west);
+\draw[arr] (P.east) -- node[lab, above] {JSON} (Q.west);
+\draw[arr] (Q.north) -- ++(0,0.4) -| node[lab, above, pos=0.25] {errors $\to$ repair request} (P.north);
+\draw[arr] (Q.south) -- node[lab, right] {tool call} (Q.south |- T.north);
+\draw[arr] (P.south |- T.north) -- node[lab, left] {\cd{TOOL\_RESULT}} (P.south);
+
+% ---------------------------------------------------------------- arrows: one trial
+\draw[arr] (Q.east) -- node[lab, above] {\cd{run\_trial}} node[lab, below] {config, plan} (V.west);
+\draw[arr] ($(B.south)+(-1.6,0)$) -- node[lab, left, pos=0.3] {\cd{propose(\vv{H})}} ($(V.north)+(-0.275,0)$);
+\draw[arr] (V.east) -- (G.west);
+\coordinate (ga) at ($(G.south)+(-0.55,0)$);
+\coordinate (gb) at ($(G.south)+(0.55,0)$);
+\draw[arr] (ga) -- node[lab, left] {\vv{g}, seed} (ga |- TR.north);
+\draw[arr] (gb |- TR.north) -- node[lab, left] {charge \vv{c}} (gb);
+\draw[arr] (TR.south) -- (R.north);
+\draw[arr] (G.east) -- node[lab, above] {end} (K.west);
+\draw[arr] (K.south) -- (Z.north);
+\draw[arr] (Z.south) -- (X.north);
+
+% stop (LLM agents): the decision ends the search; the loop goes straight to the selection
+\coordinate (st0) at ($(Q.north)+(0.85,0)$);
+\coordinate (st1) at ($(st0)+(0,1.55)$);
+\draw[arr] (st0) -- (st1) -- node[lab, above, pos=0.06] {\cd{stop}: end search} (st1 -| 18.3,0) |- (K.east);
+
+% runner rejection (any method): no GPU time; the errors are shown in the agent's next state prompt
+\coordinate (rj0) at ($(V.west)+(0,-0.55)$);
+\coordinate (rj1) at (9.1,0 |- rj0);
+\draw[line width=0.65pt, draw=ink] (rj0) -- (rj1) -- node[lab, rotate=90, above, pos=0.45] {reject: errors} (9.1,-0.35);
+\fill[ink] (9.1,-0.35) circle (1.3pt);
+
+% history: the next proposal of every method sees the same records
+\draw[arr] (R.south) -- ++(0,-0.5) -| ($(S.west)+(-0.4,0)$) -- (S.west);
+\node[lab, fill=white, inner sep=1.5pt] at (5.2,-0.35) {append TrialRecord to history \vv{H} (all methods)};
+
+% reflection: LLM+R only
+\draw[rarr] (R.west) -- node[lab, above] {\cd{observe()}} (F.east);
+\draw[rarr] (F.west) -- (M.east);
+\draw[rarr] (M.north) -- node[lab, right, text=refl] {LESSONS} (S.south);
+
+% ---------------------------------------------------------------- legend
+\begin{scope}[shift={(15.0,6.6)}]
+  \draw[arr] (0,0.17) -- (0.55,0.17);  \node[lab, anchor=west] at (0.6,0.17) {every method};
+  \draw[rarr] (0,-0.17) -- (0.55,-0.17); \node[lab, anchor=west, text=refl] at (0.6,-0.17) {LLM+R only};
+\end{scope}
+\end{tikzpicture}
+\end{document}

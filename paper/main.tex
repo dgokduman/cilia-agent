@@ -1,0 +1,89 @@
+% DSAI 582 final project paper (IEEEtran conference). Build: `make` in paper/ (see Makefile).
+% Every experimental number is a red \todo{} placeholder until results-v1 exists; grep for \todo before submission.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\renewcommand{\ttdefault}{lmtt}   % Type 1 typewriter font in T1 (no bitmap fonts in the PDF)
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% ---------------------------------------------------------------- placeholders
+\newcommand{\todo}[1]{\textcolor{red}{[#1]}}
+% framed placeholder for a figure that needs results: width, height, planned content
+\newcommand{\figbox}[3]{\fbox{\parbox[c][#2][c]{#1}{\centering\footnotesize
+  \textcolor{red}{\textbf{Placeholder}}\\[2pt]\textcolor{red}{#3}}}}
+
+% ---------------------------------------------------------------- notation
+\newcommand{\cd}[1]{\texttt{#1}}
+\newcommand{\checkconfig}{\cd{check\_\allowbreak config}}
+\newcommand{\getcurve}{\cd{get\_\allowbreak trial\_\allowbreak curve}}
+\newcommand{\runtrial}{\cd{run\_\allowbreak trial}}
+\newcommand{\stopact}{\cd{stop}}
+\newcommand{\runsearch}{\cd{run\_\allowbreak search}}
+\newcommand{\bestpt}{\cd{best.pt}}
+\newcommand{\lr}{LLM+R}
+\newcommand{\lnr}{LLM$-$R}
+\newcommand{\mapm}{mask mAP50-95}
+\newcommand{\cmin}{c_{\min}}
+
+\begin{document}
+
+\title{Planning Under a GPU-Time Budget:\\ A Local LLM Agent for Cilia Segmentation Training}
+
+\author{%
+\IEEEauthorblockN{Tar\i k Ziya Aykut}
+\IEEEauthorblockA{\textit{\todo{Department}} \\
+\textit{Bo\u{g}azi\c{c}i University}\\
+Istanbul, T\"urkiye \\
+\todo{email}}
+\and
+\IEEEauthorblockN{Do\u{g}ukan G\"okduman}
+\IEEEauthorblockA{\textit{\todo{Department}} \\
+\textit{Bo\u{g}azi\c{c}i University}\\
+Istanbul, T\"urkiye \\
+\todo{email}}
+}
+
+\maketitle
+
+\input{sections/abstract}
+
+% Fig. 1 is defined here so that it appears at the top of page 2, close to its first reference.
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_architecture.pdf}
+  \caption{System overview. Every method is a searcher (\cd{propose}, \cd{observe}) in the shared loop
+  \runsearch{} (Algorithm~\ref{alg:loop}). In one decision of at most six turns, the LLM planner answers with
+  a schema-constrained JSON action; the guardrails run a read-only tool, request a repair, end the search
+  (\stopact) or pass a \runtrial{} proposal to the loop. A proposal that the loop rejects costs no GPU time,
+  and its errors appear in the next state prompt. Only \lr{} writes a lesson after each trial (dashed). The
+  selections are frozen before the test set is evaluated once.}
+  \label{fig:arch}
+\end{figure*}
+
+\IfFileExists{sections/intro.tex}{\input{sections/intro}}{%
+  \section{Introduction}\label{sec:intro}\todo{Introduction (sections/intro.tex) not written yet.}}
+\IfFileExists{sections/related.tex}{\input{sections/related}}{%
+  \section{Related Work}\label{sec:related}\todo{Related work (sections/related.tex) not written yet.}}
+\input{sections/method}
+\input{sections/setup}
+\input{sections/results}
+\input{sections/discussion}
+\input{sections/conclusion}
+\input{sections/acknowledgment}
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
