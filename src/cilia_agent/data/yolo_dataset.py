@@ -5,7 +5,7 @@ Output layout (what Ultralytics expects):
     <out>/images/{train,val[,test]}/g<grouphash>_f<framehash>.<ext>
     <out>/labels/{train,val[,test]}/g<grouphash>_f<framehash>.txt   one line per instance: 0 x1 y1 x2 y2 ...
     <out>/data.yaml        path + train + val + names, and NO test key: the search cannot touch the test set
-    <out>/data_test.yaml   written only when an external test set is given; used once, after the freeze
+    <out>/data_test.yaml   only with a test split (--test-src or --test-frac); used once, after the freeze
 
 Privacy: source names (videos, datasets, files) are only ever hashed. Output names carry hashes only, so
 nothing patient-related can leak into Ultralytics logs, label caches or plots.

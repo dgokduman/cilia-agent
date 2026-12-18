@@ -2,15 +2,23 @@
 
     python scripts/prepare_data.py inventory <root>
     python scripts/prepare_data.py convert --src <root> --out <dir> [--format auto|supervisely|yolo]
-        [--test-src <root>] [--group-regex RE | --group-by dataset] [--val-frac 0.2] [--seed 0]
-        [--class-map 'cilia=0,other=drop'] [--allow-test-overlap] [--overwrite]
+        [--test-src <root> | --test-frac 0.2] [--group-regex RE | --group-by dataset] [--val-frac 0.2]
+        [--seed 0] [--class-map 'cilia=0,other=drop'] [--allow-test-overlap] [--overwrite]
     python scripts/prepare_data.py dedup --dataset <dir>
 
 convert writes <out>/images|labels/{train,val[,test]}, <out>/data.yaml (no test key), <out>/data_test.yaml
-(only with --test-src), splits/split_v1.csv (git-ignored, hashed ids) and results/data_summary.json (counts
+(only with a test split), splits/split_v1.csv (git-ignored, hashed ids) and results/data_summary.json (counts
 only, safe to commit). dedup adds near-duplicate counts to results/data_summary.json.
-<out> must lie OUTSIDE this repository (the images are patient data). A test-set video that also occurs in
-train/val is an error unless --allow-test-overlap (then it is recorded in the summary).
+<out> must lie OUTSIDE this repository (the images are patient data).
+
+Test split (recorded as test_source in the split CSV and the summary):
+  --test-src <root>  external test set ('external'). A test-set video that also occurs in train/val is an
+                     error unless --allow-test-overlap (then it is recorded in the summary).
+  --test-frac F      plan B without an external set ('held_out_groups'): WHOLE source recordings of --src,
+                     about F of its frames (ties: balanced instances), are held out as the test split BEFORE
+                     the train/val split.
+--val-frac is a fraction of the frames of --src: train+val with --test-src (or without a test split), ALL
+frames with --test-frac. Example: --test-frac 0.2 --val-frac 0.2 gives about 60/20/20 train/val/test.
 """
 
 from __future__ import annotations
@@ -32,12 +40,15 @@ from cilia_agent.data.split import (  # noqa: E402
     SPLITS,
     assign_groups,
     build_summary,
+    check_groups_disjoint,
+    check_held_out_fracs,
     check_test_overlap,
     check_unique,
     compile_group_regex,
     group_warnings,
     make_rows,
     split_groups,
+    split_with_held_out_test,
     write_split_csv,
 )
 from cilia_agent.data.supervisely import load_supervisely  # noqa: E402
@@ -102,6 +113,14 @@ def cmd_convert(args: argparse.Namespace) -> None:
     for source in (src, test_src):
         if source is not None and (_inside(out, source) or _inside(source, out)):
             raise DataError("--out must not be inside a source root (or contain it)")
+    held_out = args.test_frac is not None
+    if held_out:  # argument errors before the output folder is touched
+        if args.allow_test_overlap:
+            raise DataError(
+                "--allow-test-overlap applies to --test-src only (held-out test groups never overlap)"
+            )
+        check_held_out_fracs(args.test_frac, args.val_frac)
+    test_source = "held_out_groups" if held_out else "external" if test_src is not None else None
     class_map = parse_class_map(args.class_map)
     regex = compile_group_regex(args.group_regex)
     prepare_output_dir(out, overwrite=args.overwrite)
@@ -116,9 +135,20 @@ def cmd_convert(args: argparse.Namespace) -> None:
         )
         keys = assign_groups(frames, by=args.group_by, regex=regex, strict=True)
         warnings = group_warnings(len(set(keys)), len(frames))
-        assignment = split_groups(
-            Counter(short_hash(k) for k in keys), val_frac=args.val_frac, seed=args.seed
-        )
+        group_frames = Counter(short_hash(k) for k in keys)
+        if held_out:  # test groups first, then train/val from the rest (val_frac of ALL frames)
+            group_instances: Counter[str] = Counter()
+            for frame, key in zip(frames, keys, strict=True):
+                group_instances[short_hash(key)] += len(frame.polygons)
+            assignment = split_with_held_out_test(
+                group_frames,
+                group_instances,
+                test_frac=args.test_frac,
+                val_frac=args.val_frac,
+                seed=args.seed,
+            )
+        else:
+            assignment = split_groups(group_frames, val_frac=args.val_frac, seed=args.seed)
         rows = make_rows(frames, keys, assignment)
         if test_src is not None:
             test_frames, test_stats, _ = load_frames(
@@ -133,14 +163,15 @@ def cmd_convert(args: argparse.Namespace) -> None:
             test_keys = assign_groups(test_frames, by=args.group_by, regex=regex, strict=False)
             rows += make_rows(test_frames, test_keys, "test")
             stats.update({f"test_{k}": v for k, v in test_stats.items()})
-        check_unique(rows)
-        check_test_overlap(rows, allow=args.allow_test_overlap)  # before anything is written
+        check_unique(rows)  # the checks below run before anything is written
+        check_groups_disjoint(rows, SPLITS if held_out else ("train", "val"))
+        check_test_overlap(rows, allow=args.allow_test_overlap)
         stats.update(write_dataset(out, [(r.split, r.out_stem, r.frame) for r in rows]))
     finally:
         shutil.rmtree(staging, ignore_errors=True)
 
     split_csv = Path(args.split_csv)
-    sha = write_split_csv(split_csv, rows)
+    sha = write_split_csv(split_csv, rows, test_source=test_source)
     summary = build_summary(
         rows,
         split_sha256=sha,
@@ -153,19 +184,26 @@ def cmd_convert(args: argparse.Namespace) -> None:
         conversion=dict(+stats),  # unary + drops zero counters
         warnings=warnings,
         allow_test_overlap=args.allow_test_overlap,
+        test_source=test_source,
+        test_frac=args.test_frac,
     )
     write_json(Path(args.summary), summary)
 
     for w in summary["warnings"]:
         warn(w)
-    print(
-        f"format: {fmt}; group-by: {args.group_by}; seed: {args.seed}; val fraction: {summary['val_frac_actual']}"
-    )
-    print(f"{'split':<6} {'frames':>7} {'groups':>7} {'instances':>10} {'empty':>6}")
+    print(f"format: {fmt}; group-by: {args.group_by}; seed: {args.seed}; test split: {test_source or 'none'}")
+    fractions = f"val fraction: {summary['val_frac_actual']} of {summary['val_frac_of']}"
+    if held_out:
+        fractions += f"; test fraction: {summary['test_frac_actual']} of all frames"
+    print(fractions)
+    print(f"{'split':<6} {'frames':>7} {'share':>6} {'recordings':>10} {'instances':>10} {'empty':>6}")
     for split in SPLITS:
         c = summary["splits"].get(split)
         if c:
-            print(f"{split:<6} {c['frames']:>7} {c['groups']:>7} {c['instances']:>10} {c['empty_frames']:>6}")
+            print(
+                f"{split:<6} {c['frames']:>7} {summary['frame_fractions'][split]:>6.3f} {c['groups']:>10} "
+                f"{c['instances']:>10} {c['empty_frames']:>6}"
+            )
     print("conversion counts:", ", ".join(f"{k}={v}" for k, v in summary["conversion"].items()) or "-")
     print(
         f"wrote <out>/data.yaml (no test key){' and <out>/data_test.yaml' if 'test' in summary['splits'] else ''}"
@@ -203,12 +241,25 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--src", required=True)
     p.add_argument("--format", choices=["auto", "supervisely", "yolo"], default="auto")
     p.add_argument("--out", required=True)
-    p.add_argument("--test-src", help="external test set root (labelled for evaluation only)")
+    test = p.add_mutually_exclusive_group()
+    test.add_argument("--test-src", help="external test set root (labelled for evaluation only)")
+    test.add_argument(
+        "--test-frac",
+        type=float,
+        default=None,
+        help="no external test set: hold out whole source recordings, about this fraction of all frames, "
+        "as the test split (before the train/val split)",
+    )
     p.add_argument("--test-format", choices=["auto", "supervisely", "yolo"], default="auto")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--group-regex", default=None, help=f"default: {DEFAULT_GROUP_REGEX}")
     group.add_argument("--group-by", choices=["regex", "dataset"], default="regex")
-    p.add_argument("--val-frac", type=float, default=0.2)
+    p.add_argument(
+        "--val-frac",
+        type=float,
+        default=0.2,
+        help="val fraction of the frames of --src (with --test-frac: of ALL frames, test included)",
+    )
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--class-map", help="e.g. 'cilia=0,debris=drop' (default: every class -> 0 'cilia')")
     p.add_argument(

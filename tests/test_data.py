@@ -7,6 +7,7 @@ all printed output and all written files for it.
 from __future__ import annotations
 
 import base64
+import csv
 import importlib.util
 import io
 import json
@@ -27,6 +28,7 @@ from cilia_agent.data.dedup import min_hamming
 from cilia_agent.data.fingerprint import DataFingerprintError, data_fingerprint
 from cilia_agent.data.inventory import detect_format, inventory
 from cilia_agent.data.yolo_dataset import DataError, Frame, read_yolo_folder
+from cilia_agent.eval.test_eval import fingerprint_test_set
 
 ROOT = Path(__file__).resolve().parents[1]
 SECRET = "PatientSecretXy"
@@ -56,14 +58,14 @@ def two_blob_mask() -> np.ndarray:
     return mask
 
 
-def make_sly_project(root: Path, *, seed: int = 0) -> Path:
-    """3 'videos' x 4 frames in 2 datasets (+1 image without annotation). Frame 0 of video 0 is empty;
-    every other frame has a polygon; frame 1 of each video also has a 2-blob bitmap."""
+def make_sly_project(root: Path, *, seed: int = 0, n_videos: int = 3) -> Path:
+    """``n_videos`` 'videos' x 4 frames in 2 datasets (+1 image without annotation). Frame 0 of video 0 is
+    empty; every other frame has a polygon; frame 1 of each video also has a 2-blob bitmap."""
     classes = [{"title": "cilia", "shape": "polygon"}, {"title": "cilia_mask", "shape": "bitmap"}]
     root.mkdir(parents=True)
     (root / "meta.json").write_text(json.dumps({"projectType": "images", "classes": classes}))
     bitmap = {"data": sly.encode_bitmap(two_blob_mask()), "origin": [20, 5]}
-    for v in range(3):
+    for v in range(n_videos):
         ds = root / f"ds_{SECRET}_{'A' if v < 2 else 'B'}"
         for i in range(4):
             name = f"{SECRET}_vid{v}_frame_{i:04d}.png"
@@ -112,6 +114,20 @@ def written_text(paths: list[Path]) -> str:
             if f.suffix in {".txt", ".yaml", ".csv", ".json"}:
                 chunks.append(f.read_text(encoding="utf-8"))
     return "\n".join(chunks)
+
+
+def read_split_csv(path: Path) -> list[dict[str, str]]:
+    with path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        assert reader.fieldnames == ["frame_id", "group_id", "split", "test_source"]
+        return list(reader)
+
+
+def groups_per_split(rows: list[dict[str, str]]) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for r in rows:
+        out.setdefault(r["split"], set()).add(r["group_id"])
+    return out
 
 
 def convert_args(src: Path, out: Path, tmp: Path, *extra: str) -> list[str]:
@@ -217,6 +233,128 @@ def test_split_is_by_group_deterministic_and_near_target() -> None:
         split.assign_groups(frames, by="regex", regex=split.compile_group_regex(None))
 
 
+def test_held_out_test_groups_prefer_frames_then_balanced_instances() -> None:
+    # five equally long recordings: each one alone hits the frame target, so the instance tie-break decides
+    frames = dict.fromkeys("abcde", 10)
+    instances = {"a": 2, "b": 6, "c": 17, "d": 30, "e": 35}  # target 0.2 * 90 = 18 instances -> 'c'
+    for seed in range(8):
+        assert split.hold_out_test_groups(frames, instances, test_frac=0.2, seed=seed) == {"c"}
+    # the frame fraction comes first: 'a' hits 20 of 100 frames, 'b' (16 frames) would balance instances
+    frames = {"a": 20, "b": 16, "c": 32, "d": 32}
+    instances = {"a": 1, "b": 20, "c": 40, "d": 39}
+    for seed in range(8):
+        assert split.hold_out_test_groups(frames, instances, test_frac=0.2, seed=seed) == {"a"}
+    # at least one test group, and two groups are always left for train/val
+    assert split.hold_out_test_groups({"a": 50, "b": 50, "c": 50}, {}, test_frac=0.01, seed=0) != set()
+    assert len(split.hold_out_test_groups({"a": 1, "b": 1, "c": 1}, {}, test_frac=0.99, seed=0)) == 1
+
+
+def test_split_with_held_out_test_is_by_group_deterministic_and_near_60_20_20() -> None:
+    mult = [1, 1, 2, 3, 3, 4, 5, 5, 6, 7, 7, 8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 22, 25, 28, 31]
+    frames = {f"g{i:02d}": 4 * k for i, k in enumerate(mult)}
+    instances = {g: n * (1 + i % 3) for i, (g, n) in enumerate(frames.items())}
+    n_all, n_inst = sum(frames.values()), sum(instances.values())
+    test_sets = set()
+    for seed in range(5):
+        a = split.split_with_held_out_test(frames, instances, test_frac=0.2, val_frac=0.2, seed=seed)
+        assert a == split.split_with_held_out_test(frames, instances, test_frac=0.2, val_frac=0.2, seed=seed)
+        assert set(a) == set(frames) and set(a.values()) == {"train", "val", "test"}
+        share = {s: sum(frames[g] for g in a if a[g] == s) / n_all for s in ("train", "val", "test")}
+        assert abs(share["test"] - 0.2) < 0.01  # val_frac is a share of ALL frames, not of train+val
+        assert abs(share["val"] - 0.2) < 0.05 and abs(share["train"] - 0.6) < 0.05
+        test = frozenset(g for g in a if a[g] == "test")
+        assert abs(sum(instances[g] for g in test) / n_inst - 0.2) < 0.01  # tie-break: balanced instances
+        # local optimum: no single move or swap brings the test frame count closer to the target
+        n_test, target = sum(frames[g] for g in test), 0.2 * n_all
+        rest = set(frames) - test
+        for out_g in [*test, None]:
+            for in_g in [*rest, None]:
+                n = n_test - (frames[out_g] if out_g else 0) + (frames[in_g] if in_g else 0)
+                assert abs(n - target) >= abs(n_test - target)
+        test_sets.add(test)
+    assert len(test_sets) > 1  # the seed matters
+
+    with pytest.raises(DataError, match="below 1"):
+        split.split_with_held_out_test(frames, instances, test_frac=0.5, val_frac=0.5)
+    with pytest.raises(DataError, match="--test-frac"):
+        split.split_with_held_out_test(frames, instances, test_frac=0.0, val_frac=0.2)
+    with pytest.raises(DataError, match="at least 3 groups"):
+        split.split_with_held_out_test({"a": 5, "b": 5}, {}, test_frac=0.2, val_frac=0.2)
+
+
+def test_check_groups_disjoint() -> None:
+    def row(group: str, frame: str, part: str) -> split.SplitRow:
+        frame_obj = Frame(image=Path("x.png"), uid=frame, dataset="d", source_name=frame)
+        return split.SplitRow(frame=frame_obj, frame_id=frame, group_id=group, split=part)
+
+    ok = [row("g1", "f1", "train"), row("g1", "f2", "train"), row("g2", "f3", "val"), row("g3", "f4", "test")]
+    split.check_groups_disjoint(ok)
+    with pytest.raises(DataError, match="1 group"):
+        split.check_groups_disjoint([*ok, row("g2", "f5", "train")])
+    leaky_test = [*ok, row("g1", "f6", "test")]
+    with pytest.raises(DataError, match="exactly one split"):
+        split.check_groups_disjoint(leaky_test)
+    split.check_groups_disjoint(leaky_test, ("train", "val"))  # external test: check_test_overlap's job
+
+
+def test_convert_with_held_out_test_groups(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    pytest.importorskip("cv2")
+    project = make_sly_project(tmp_path / f"src_{SECRET}", n_videos=10)  # 40 frames, 59 instances
+    out = tmp_path / "yolo"
+    cli = load_cli()
+    args = convert_args(project, out, tmp_path, "--test-frac", "0.2", "--val-frac", "0.2")
+    assert cli.main(args) == 0
+    captured = capsys.readouterr()
+    assert "held_out_groups" in captured.out and "recordings" in captured.out
+
+    data = yaml.safe_load((out / "data.yaml").read_text())
+    assert "test" not in data and set(data) == {"path", "train", "val", "names"}
+    test_yaml = yaml.safe_load((out / "data_test.yaml").read_text())
+    assert test_yaml == {**data, "test": "images/test"}  # the same layout as with --test-src
+    assert fingerprint_test_set(out / "data_test.yaml")["test_n_images"] == 8  # what evaluate_test.py reads
+
+    rows = read_split_csv(tmp_path / "splits" / "split_v1.csv")
+    groups = groups_per_split(rows)
+    assert set(groups) == {"train", "val", "test"}
+    assert not (
+        groups["train"] & groups["val"] or groups["train"] & groups["test"] or groups["val"] & groups["test"]
+    )
+    assert {r["test_source"] for r in rows if r["split"] == "test"} == {"held_out_groups"}
+    assert {r["test_source"] for r in rows if r["split"] != "test"} == {""}
+    for s, ids in groups.items():
+        assert {p.name[1:11] for p in (out / "images" / s).iterdir()} == ids
+
+    summary = json.loads((tmp_path / "results" / "summary.json").read_text())
+    assert summary["test_source"] == "held_out_groups" and summary["test_frac_target"] == 0.2
+    assert summary["test_frac_actual"] == 0.2 and summary["val_frac_actual"] == 0.2
+    assert summary["val_frac_of"].startswith("all frames")
+    assert summary["frame_fractions"] == {"train": 0.6, "val": 0.2, "test": 0.2}
+    assert summary["recordings_per_split"] == {"train": 6, "val": 2, "test": 2}
+    counts = summary["splits"]
+    assert {s: (c["frames"], c["groups"]) for s, c in counts.items()} == {
+        "train": (24, 6),
+        "val": (8, 2),
+        "test": (8, 2),
+    }
+    assert sum(c["instances"] for c in counts.values()) == 59
+    assert sum(c["empty_frames"] for c in counts.values()) == 1
+    assert counts["test"]["instances"] == 12  # tie-break: two 6-instance videos (12 of target 11.8), not 11
+    assert summary["test_groups_also_in_train_val"] == 0 and summary["test_overlap_allowed"] is False
+
+    leaks = captured.out + captured.err + written_text([out, tmp_path / "splits", tmp_path / "results"])
+    assert SECRET.lower() not in leaks.lower()
+
+    again = convert_args(project, out, tmp_path, "--test-frac", "0.2", "--overwrite")
+    assert cli.main([*again, "--allow-test-overlap"]) == 2
+    assert "--test-src only" in capsys.readouterr().err
+    assert cli.main([*again, "--val-frac", "0.8"]) == 2
+    assert "below 1" in capsys.readouterr().err
+    with pytest.raises(SystemExit):  # argparse: --test-frac and --test-src are mutually exclusive
+        cli.main([*again, "--test-src", str(project)])
+    assert "not allowed with" in capsys.readouterr().err
+    assert len(list((out / "images" / "test").iterdir())) == 8  # refused before --overwrite deleted anything
+
+
 def test_convert_supervisely_without_test_set(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     pytest.importorskip("cv2")
     project = make_sly_project(tmp_path / f"src_{SECRET}")
@@ -242,14 +380,17 @@ def test_convert_supervisely_without_test_set(tmp_path: Path, capsys: pytest.Cap
         assert all(0.0 <= v <= 1.0 for v in coords)
     assert any(tokens[1:3] == ["0.156250", "0.208333"] for tokens in lines)  # (10, 10) / (64, 48)
 
-    rows = (tmp_path / "splits" / "split_v1.csv").read_text().splitlines()[1:]
-    groups = {s: {r.split(",")[1] for r in rows if r.endswith("," + s)} for s in ("train", "val")}
-    assert groups["train"] and groups["val"] and not groups["train"] & groups["val"]
+    rows = read_split_csv(tmp_path / "splits" / "split_v1.csv")
+    groups = groups_per_split(rows)
+    assert set(groups) == {"train", "val"} and not groups["train"] & groups["val"]
+    assert all(r["test_source"] == "" for r in rows)
     name_groups = {s: {p.name[1:11] for p in (out / "images" / s).iterdir()} for s in ("train", "val")}
     assert name_groups == groups
 
     summary = json.loads((tmp_path / "results" / "summary.json").read_text())
     assert set(summary["splits"]) == {"train", "val"} and summary["splits"]["val"]["groups"] == 1
+    assert summary["test_source"] is None and summary["test_frac_target"] is None
+    assert summary["recordings_per_split"] == {"train": 2, "val": 1}
     assert sum(s["frames"] for s in summary["splits"].values()) == 12
     assert summary["splits"]["train"]["instances"] + summary["splits"]["val"]["instances"] == 17
 
@@ -273,8 +414,14 @@ def test_convert_with_yolo_test_set_and_dedup(tmp_path: Path, capsys: pytest.Cap
     test_yaml = yaml.safe_load((out / "data_test.yaml").read_text())
     assert test_yaml["test"] == "images/test" and test_yaml["val"] == "images/val"
     assert len(list((out / "images" / "test").iterdir())) == 5
+    rows = read_split_csv(tmp_path / "splits" / "split_v1.csv")
+    assert {r["test_source"] for r in rows if r["split"] == "test"} == {"external"}
+    assert {r["test_source"] for r in rows if r["split"] != "test"} == {""}
 
     summary_path = tmp_path / "results" / "summary.json"
+    summary = json.loads(summary_path.read_text())
+    assert summary["test_source"] == "external" and summary["val_frac_of"] == "train+val frames"
+    assert summary["val_frac_actual"] == round(4 / 12, 4) and summary["test_frac_actual"] is None
     assert cli.main(["dedup", "--dataset", str(out), "--summary", str(summary_path)]) == 0
     report = json.loads(summary_path.read_text())["dedup"]
     assert report["n_images"] == {"train": 8, "val": 4, "test": 5}
