@@ -25,14 +25,15 @@ Retraining in budget & none & equal for all \\
 \end{table}
 
 \subsection{What the Results Can and Cannot Show}\label{sec:claims}
-\todo{Two or three sentences answering RQ1 and RQ2 in the terms of Section~\ref{sec:analysis}.} The design
+\todo{RQ1, RQ2 on test.} The design
 supports three statements: that the agent runs end to end within the budget plus the 60-s kill margin (largest
-overrun \todo{x}\,s); how the methods ranked on this dataset and budget, relative to the variation between
+overrun 0\,s in twelve searches); how the methods ranked on this dataset and budget, relative to the variation between
 repeats; and how large the effect of reflection was, including a null effect. It does not support claims of
 statistical significance, of generalization to other data, budgets or LLMs, of saved human effort, or of
 clinical benefit. The previous study blamed a weaker run on aggressive augmentation, but that run also changed
 the architecture~\cite{aykut2025cilia}; our augmentation dimension revisits this as observational evidence:
-\todo{share of heavy-augmentation trials among the best trials; what the lessons say}.
+heavy was selected only by \lnr{} (every repeat) and Random (once); 8 of the 15 lessons mention it, 7
+negatively, two on the confounded $+0.004$ difference of Table~\ref{tab:trace}.
 
 \subsection{Threats to Validity}\label{sec:confounds}
 \emph{Confounds.} The agent sees learning curves, a cost table, the budget and a trainer description; TPE
@@ -41,7 +42,7 @@ difference mixes LLM reasoning with access to information. The LLM may know Ultr
 defaults from pre-training; Fig.~\ref{fig:anytime} separates an early lead from a growing one but cannot rule
 this out. Random and TPE ignore cost and may start trials that the budget truncates, which is standard but
 favors the agent; a multi-fidelity method such as Hyperband~\cite{li2018hyperband} would be a stronger
-baseline. The \todo{x} LLM minutes per search (Table~\ref{tab:main}) are not charged, although on one machine
+baseline. The 2.2--2.3 LLM minutes per search (Table~\ref{tab:main}) are not charged, although on one machine
 they add to the elapsed time.
 \emph{Cost measurement.} Costs are wall-clock seconds of fp32 MPS training, including data loading, which
 Ultralytics runs in the main process on MPS; MPS timing noise, the thermal state and CPU contention from other
@@ -50,10 +51,10 @@ drift, not random noise. The cost model ignores the augmentation profile (mosaic
 loading), and the pilot used only the default profile.
 \emph{Data and power.} The 996 frames come from only 25 recordings. Selection relies on seven validation
 recordings and the test score on seven others, so both depend on a few recordings and have high variance, and
-one split seed fixes which recordings these are. Three repeats allow only descriptive comparisons, and the
+one split seed fixes which recordings these are. Patient identifiers were not available, and two test recordings contain near-copies of training frames, which makes test scores optimistic for all methods alike (hence the sensitivity subset). Three repeats allow only descriptive comparisons, and the
 hand-drawn labels are subjective, which limits the attainable score and adds noise to it.
 \emph{Scope.} We test one LLM (9B, 4-bit) with one prompt on a small grid (108 cells, of which a search trains
-about \todo{n}). Hue and saturation jitter are off in every profile, a choice made when the frames were
+4--9). Hue and saturation jitter are off in every profile, a choice made when the frames were
 believed to be grayscale; it affects all methods alike. \bestpt{} is chosen by the Ultralytics fitness, there
 is no retraining on training and validation data, truncated trials are scored although their schedule did not
 finish, \emph{ref\_manual} is an approximate reconstruction, and lessons can be wrong.

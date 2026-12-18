@@ -3,10 +3,13 @@
 Internal notes for the oral exam of the DSAI 582 project (Tarık Ziya Aykut, Doğukan Gökduman). The protocol
 is in [PROTOCOL.md](PROTOCOL.md), the design decisions D1-D19 are in [decisions.md](decisions.md), and the
 setup and run times are in [../ENVIRONMENT.md](../ENVIRONMENT.md). Every number here comes from those files,
-`configs/` and `results/`. Results are `<fill in>` until the single test evaluation has run.
+`configs/` and `results/`, except the two times in Q11, which come from one run's `events.jsonl`. Results
+are `<fill in>` until the single test evaluation has run.
 
 Line numbers refer to tag `protocol-v1` (commit `cc54f09`). The code must not change before the test
-evaluation, so the numbers stay valid. Paths in the code tour are relative to `src/cilia_agent/`.
+evaluation, so the numbers stay valid. Paths in the code tour are relative to `src/cilia_agent/`. The
+literature answers in (f) name the key of each work in `paper/refs.bib`; a work marked "(not yet cited)" is
+not in `refs.bib`.
 
 ---
 
@@ -178,7 +181,7 @@ stand-in behind `--fake-llm`, not intelligent), `trainers/ultra_env.py` (`isolat
 
 ---
 
-## (c) 30 likely examiner questions
+## (c) 32 likely examiner questions
 
 Keep answers short, and point to the file and line when it helps. If you do not know something, say so.
 
@@ -244,12 +247,32 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     paths, `applied_args` or error strings. The client accepts loopback addresses only and ignores proxies
     (llm_client.py:96-101, 120). `tests/test_agent_privacy.py:111` checks every message sent in both
     variants.
-11. **What if the LLM produces an invalid action?** The parser returns readable errors, and the agent gets
-    a repair message (llm_searcher.py:149-158). After 2 repairs or 6 turns, `ProposalFailed` is raised
-    (154, 178). The loop charges no GPU time and counts a rejection (runner.py:87-97). Three failures in a
-    row end the search (`proposal_failures`), and so do 25 rejections in total. If the loop rejects a
-    proposal (outside the grid or a duplicate), the agent sees the error in its next state message
-    (`on_rejected`, 180). All of this is reported as decision quality (RQ3).
+11. **What if the LLM produces an invalid action?** `parse_action` (actions.py:113-171) returns readable
+    errors for a reply that is not JSON, an unknown action, a configuration outside the grid, a configuration
+    that is already in the history (146-150) or a missing plan field. The agent gets a repair message in the
+    same decision (llm_searcher.py:149-158). A decision ends as `ProposalFailed` for one of three reasons:
+    `max_repairs`, when the third unusable reply comes after 2 repairs (153-154); `max_turns`, when 6 turns
+    pass without `run_trial` or `stop` (178), for example because of a tool call on the last turn, which the
+    grammar still allows (actions.py:72) although the prompt asks for `run_trial` or `stop`
+    (prompts.py:243-246); or `llm_error` (144). The loop charges no GPU time, counts the failure as a
+    rejection and logs a `proposal_failed` event with its reason (runner.py:87-97; budget.py:78-80). So for
+    the LLM methods, the "rejections" in the tables include proposal failures. Three failures in a row end
+    the search (`proposal_failures`, runner.py:93-96), and so do 25 rejections in total (80-82). The loop's
+    own grid and duplicate check (runner.py:107-119) is the shared defensive layer. For the LLM it does not
+    fire in practice, because `parse_action` has already checked the same history; if it did, `on_rejected`
+    (llm_searcher.py:180) would show the errors in the next state message (prompts.py:271-275). No code
+    rejects a proposal because it does not fit the budget: a trial is granted the whole remainder and
+    soft-stopped (budget.py:53-56), and `fits_remaining_budget` from `check_config` is only advice
+    (tools.py:68). All of this is reported as decision quality (RQ3).
+
+    *The one rejection in `llm_no_reflection` r1* (from that run's `events.jsonl`): a `proposal_failed`
+    event with reason `max_repairs`, at about 678 s left. The agent proposed configurations it had already
+    trained, which its HISTORY table already listed, and used up its 2 repair turns. The search then
+    continued. It ended with stop_reason `budget_exhausted` at 104 s left, because 104 < `min_trial_seconds`
+    130 (campaign.yaml:14): `can_start` is false (budget.py:50-51), so the loop ends without asking for
+    another proposal (runner.py:75, 79). Do **not** say that a proposal was rejected because it did not fit
+    the remaining budget; the code has no such rule. Read correctly, the event shows that the small model
+    sometimes loses track of what it has already tried, even with the history in its prompt.
 12. **What if Ollama crashes or times out?** Transport errors are retried twice with backoff; a 300 s read
     timeout is not retried (llm_client.py:118-130). The failure becomes an `LLMError`, so the decision is a
     proposal failure. After the search, `server_failures` (campaign.py:927) finds such errors in decisions
@@ -393,6 +416,71 @@ Keep answers short, and point to the file and line when it helps. If you do not 
 30. **What did each of you do?** Tarık: `<fill in>`. Doğukan: `<fill in>`. Fill this in from
     `CONTRIBUTIONS.md`. Both of us can explain every part.
 
+**Agency and LLM settings**
+
+31. **Is this really an agent, or a script that asks an LLM for hyperparameters?** It is a small agent in
+    the ReAct sense, with clear limits. Say both parts.
+    - *A loop of actions.* One `propose` call (llm_searcher.py:120-178) is a fresh conversation of up to 6
+      turns (139-178). In each turn the model writes a short `reasoning` and chooses one of 4 actions
+      (actions.py:30, 68-84).
+    - *Tools.* `check_config` (tools.py:43-69) and `get_trial_curve` (99-119) are answered with a
+      `TOOL_RESULT` message, and the turn loop continues (llm_searcher.py:170-176).
+    - *An action with a real effect.* `run_trial` returns a `Proposal` with the plan (164-169).
+      `run_search` then grants the whole remaining budget, starts a real training subprocess and charges its
+      wall time (runner.py:122-125; ultralytics_trainer.py:335, 350). `stop` ends the search
+      (llm_searcher.py:160-163; runner.py:98-104).
+    - *Errors as feedback.* `parse_action` (actions.py:113-171) turns an invalid or duplicate configuration
+      or a missing plan field into readable errors, which come back as repair turns
+      (llm_searcher.py:149-158).
+    - *Feedback across decisions.* Each finished trial is a row of the HISTORY table in the next state
+      message (prompts.py:263-268). In `llm_reflection`, `observe` also writes a lesson
+      (llm_searcher.py:184-205; `memory.add`, 204) that later state messages show under LESSONS.
+    - *What a script does not do.* The next configuration depends on the outcomes so far and comes with a
+      checkable hypothesis and a predicted score, and the agent decides when to look something up and when
+      to stop.
+
+    Honest limits:
+    - `check_config` is a lookup aid. It applies the same grid and duplicate rule as `parse_action` and
+      returns the same cost estimate as the COST ESTIMATES table that is already in the state message
+      (tools.py:54-68, 81-96; cost_model.py:138-141); the grid is in the system prompt. Only
+      `get_trial_curve` returns information that the system prompt and the state message do not already
+      hold.
+    - One trial per decision, and no control during a running trial. `trainer.run_trial` is a blocking call
+      (runner.py:124), and the soft stop and the hard kill belong to the trainer, not to the agent. The
+      agent cannot stop, extend or inspect a trial while it runs.
+    - No chat memory across decisions, only the history table and, in `llm_reflection`, the lessons
+      (llm_searcher.py:9).
+    - A small action space: one cell of the 108-cell grid per trial. The agent writes no code and sees no
+      images.
+    - Tool use in the campaign: `check_config` in `<fill after campaign>` of `<fill after campaign>`
+      decisions, `get_trial_curve` `<fill after campaign>` times and `stop` `<fill after campaign>` times.
+      The prompt says "Always check your candidate before run_trial" (prompts.py:121); if the share of
+      checked decisions is low, say so plainly. It is part of the result.
+32. **Why is thinking off?** Qwen3.5 thinks by default (model card, `qwen35`), so `think: false`
+    (campaign.yaml:28) is sent with every request (llm_client.py:145). It was a design decision made before
+    the tag, not a measured result: the campaign has no thinking-on arm (campaign.yaml:11, 28). The
+    rationale has three parts:
+    1. *Context and time per decision.* Each decision must fit the 16k context (`num_ctx` 16384,
+       campaign.yaml:30), and one call already takes 6-13 s on the M4 Pro (ENVIRONMENT.md). A hidden
+       thinking trace makes every call longer (we did not measure by how much), and that cost repeats in
+       every decision of a search, each with up to 6 turns. The client also
+       refuses a generation that does not end normally (llm_client.py:154-155), so a trace that ran into
+       the limit would become a failed decision.
+    2. *Visible reasoning instead.* The action schema puts a short `reasoning` field first
+       (actions.py:69-71; at most 400 characters, 32), and the prompt asks for one or two short sentences
+       (prompts.py:114-116). The decoder writes the keys in schema order, so the model writes a brief,
+       visible rationale before it chooses the action and the configuration. That rationale is part of the
+       stored reply in `llm_transcript.jsonl` (llm_searcher.py:114-116) and therefore of the auditable
+       decision record. Hidden thinking would not be: the client keeps only `message.content`
+       (llm_client.py:170).
+    3. *Sampling settings.* Temperature 0.7, top-p 0.8, top-k 20, min-p 0 and presence penalty 1.5
+       (campaign.yaml:31-36; the same defaults in llm_client.py:34-40) are the settings the model card
+       recommends for non-thinking mode, general tasks (`qwen35`). The card also lists repetition penalty
+       1.0; we do not set it, so the Ollama default applies.
+
+    Honest: we do not know whether thinking would have given better decisions. It is one of the fixed LLM
+    settings (Q26) and a possible follow-up.
+
 ---
 
 ## (d) Checklist for rerunning the code in the viva
@@ -457,12 +545,181 @@ Notes for the demo:
 
 ## (e) Who covers what (suggestion)
 
-**This is a suggestion only.** Replace it with the real division of work from `CONTRIBUTIONS.md`. Both
-students must be able to answer every question above.
+**This is a suggestion only.** Replace it with the real division of work from `CONTRIBUTIONS.md`. The viva
+is individual: each student is questioned alone on the proposal and the code, and each must rerun the code
+alone. So both students must be able to answer every question above and in (f), and both must be able to do
+the rerun below without help.
 
 | | Tarık Ziya Aykut | Doğukan Gökduman |
 |---|---|---|
-| Areas | Earlier study and task background; data (export, conversion, split by recording, dedup, BBBC038); trainer (`trainers/`: worker, soft stop and hard kill, `validate_weights`, the `warmup_bias_lr` / `overlap_mask` / `max_det` findings); evaluation (references, freeze, single test evaluation, val-to-test drop) | Agent (`agent/`: prompts, actions, tools, cost model, memory, reflection); LLM (local Ollama, JSON-schema decoding, privacy of prompts); campaign (`core/` loop and ledger, `campaign.py`: fingerprint, clean tree, GPU guard, resume); analysis (tables, figures F1-F5, decision quality, R = 3 statistics) |
-| Code tour files | `data/split.py`, `trainers/*`, `eval/freeze.py`, `eval/test_eval.py` | `core/*`, `agent/*`, `searchers/*`, `campaign.py`, `eval/aggregate.py` |
-| Questions to lead | 3, 13, 16-23, 26, 29 | 1, 2, 4-12, 14, 15, 24, 25, 28 |
-| Shared | pitch, 27 (deviations), 30 (contributions), live demo (one types, the other explains) | |
+| Areas | Earlier study and task background; data (export, conversion, split by recording, dedup, BBBC038); trainer (`trainers/`: worker, soft stop and hard kill, `validate_weights`, the `warmup_bias_lr` / `overlap_mask` / `max_det` findings); evaluation (references, freeze, single test evaluation, val-to-test drop); the agent loop (decision turns, action parser, tools, shared search loop; tour below) | Agent (`agent/`: prompts, actions, tools, cost model, memory, reflection); LLM (local Ollama, JSON-schema decoding, privacy of prompts, thinking off); campaign (`core/` loop and ledger, `campaign.py`: fingerprint, clean tree, GPU guard, resume); analysis (tables, figures F1-F5, decision quality, R = 3 statistics) |
+| Code tour files | `data/split.py`, `trainers/*`, `eval/freeze.py`, `eval/test_eval.py`, and the agent-loop tour below | `core/*`, `agent/*`, `searchers/*`, `campaign.py`, `eval/aggregate.py` |
+| Questions to lead | 3, 9-11, 13, 14, 16-23, 26, 29, 31 | 1, 2, 4-8, 12, 15, 24, 25, 28, 32 |
+| Shared | pitch, 27 (deviations), 30 (contributions), section (f) | |
+
+### Rerun alone, timed (each student)
+
+Each student does checklist (d) steps 0-4 **alone**, in a fresh terminal, with a stopwatch. Target: under 3
+minutes in total. Talk while the commands run: say what each step shows, and that mock scores are synthetic
+and the scripted stand-in is not a model. Nobody else types.
+
+| Step | Command (from (d)) | Expected | Time (Tarık / Doğukan) |
+|---|---|---|---|
+| 0 | `ollama --version && ollama list && ollama ps` | seconds; 0.40.21, `56671c2ab938`, no model loaded | `<fill in>` / `<fill in>` |
+| 1 | `.venv/bin/python scripts/check_env.py` | no FAIL lines | `<fill in>` / `<fill in>` |
+| 2 | `.venv/bin/pytest -m "not slow and not ollama"` | about 20 s, 178 tests (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
+| 3 | `.venv/bin/python scripts/viva_demo.py --fake-llm` | seconds (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
+| 4 | `.venv/bin/python scripts/viva_demo.py` | about 1 min, 3-4 trials, `[SYNTHETIC]` scores (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
+
+- `--no-reflection` and steps 5-6 come only if the examiner asks; they are not part of the 3 minutes.
+- If Ollama does not answer, do not debug it live: run `check_env.py --skip-ollama` and
+  `viva_demo.py --fake-llm`, and say why.
+- Rehearse on the Mac only after the test evaluation (see (d)). Before that, Tarık can rehearse on his own
+  machine if he has repository access: clone into his own folder, never into the campaign checkout, set up
+  the environment as in ENVIRONMENT.md, then run the GPU-free path `check_env.py --skip-ollama --device cpu`,
+  `pytest -m "not slow and not ollama"` and `viva_demo.py --fake-llm`.
+- One cross-rehearsal per student: one reruns and answers, the other asks questions from (c) and (f) and
+  keeps the time. Then swap.
+
+### Agent-loop tour (Tarık leads Q9-11, Q14, Q31)
+
+About 2 minutes, in this order. Paths are relative to `src/cilia_agent/`; line numbers as in (b).
+
+1. `core/runner.py`, `run_search` 55, loop 79-160: `can_start` 79, rejection limit 80-82, `propose` 86,
+   `ProposalFailed` 87-97, stop 98-104, grid and duplicate check 107-119, `grant` 122, `trainer.run_trial`
+   124 (a real training subprocess; the agent waits), `charge` 125, `observe` 144, history 156.
+2. `agent/llm_searcher.py`, `propose` 120-178: state message 126-133, turn loop 139-176, `_chat` 142
+   (per-call seed 99, transcript 101-116), `parse_action` 147, repair branch 149-158 (`max_repairs`
+   153-154), `stop` 160-163, `run_trial` 164-169, tool branch 170-176, `max_turns` 178. Then `observe`
+   184-205: ablation return 185-186, reflection call 193, failed reflection 196-203, `memory.add` 204.
+3. `agent/actions.py`: `action_schema` 68-84 (reasoning first, 69-71), `parse_action` 113-171 (`run_trial`
+   checks 143-171: grid 144, duplicate 146-150, plan texts 152-157, `expected_val_map` 158-163).
+4. `agent/tools.py`: `check_config` 43-69 (grid 54, duplicate 55-57, estimate 58, reserve 59, `fits` 68),
+   `get_trial_curve` 99-119, `llm_trial_id` 23.
+5. `agent/memory.py`: `LessonMemory.add` 20-27, `render` 36-39. `agent/prompts.py`: `state_message` 249-277
+   (LESSONS 269-270, runner errors 271-275), `repair_message` 284-289.
+
+---
+
+## (f) Proposal, literature and concepts
+
+Short answers to the proposal and literature questions. Each names the `refs.bib` keys it relies on.
+Results stay `<fill in>` until the test evaluation has run.
+
+33. **What is the gap compared with AgentHPO, LLAMBO and Zhang et al.?** (`liu2025agenthpo`,
+    `liu2024llambo`, `zhang2023llmhpo`, `rodrigues2026llmhpo`, `guo2026asap`) Zhang et al. prompt hosted GPT
+    models with dataset and model descriptions on HPOBench tasks with ten evaluations. LLAMBO puts GPT-3.5
+    inside Bayesian optimisation on Bayesmark tasks. AgentHPO uses a Creator agent and an Executor agent and
+    compares with 100 random-search trials. They use hosted models and budgets counted in trials, and most
+    objectives are cheap. Our points: (1) an equal budget in GPU-seconds, failed trials included, with
+    trials of 116-842 s, so only about 6 random trials fit; (2) a reflection ablation that removes only the
+    reflection call and its lessons; (3) a small biomedical instance-segmentation task, split by recording, with
+    validation-only selection and one frozen test evaluation; (4) LLM time is reported (`guo2026asap`). We
+    call it a case study, not a benchmark (paper, "Research Gap"). Be ready for Ferreira et al. 2026
+    (arXiv:2603.24647, not yet cited): by our literature check, it already compares self-hosted Qwen3.5
+    models with Random, TPE, CMA-ES and SMAC under an equal GPU budget, so "a local model against classical
+    HPO under an equal budget" alone is not new. Read the paper before you quote it.
+34. **How do your lessons differ from Reflexion and ExpeL?** (`shinn2023reflexion`, `zhao2024expel`,
+    `chen2026fgssbo`) Reflexion stores verbal feedback on failed attempts and tries the same task again;
+    ExpeL extracts insights across training tasks. Both rely on cheap repeated attempts with a clear success
+    signal. Our agent writes one lesson of at most 280 characters after each trial and keeps the last 8
+    (memory.py:20-27; campaign.yaml:39-40), within one search only (llm_searcher.py:78-79). Each lesson rests
+    on a noisy score of a run that costs GPU-minutes, and a search has only a few such runs. There is no
+    retry of the same trial and no memory across searches. That is why reflection is tested by an ablation
+    (Q14) instead of assumed to help; FGSS-BO reports mixed effects of prose reflection. Huang et al., ICLR
+    2024 (not yet cited), find that LLMs struggle to self-correct their reasoning without external
+    feedback. Our lessons do get feedback, but only one noisy validation score per trial, so applying their
+    finding to us is our inference, not theirs; say it that way. It is a further reason for caution.
+35. **Map your agent onto ReAct and the rubric's (a) reasoning and planning, (b) tool calling, (c)
+    execution and feedback loop.** (`yao2023react`, `ollamaformat`) ReAct interleaves a thought, an action
+    and an observation. Our thought is the `reasoning` field, written first (actions.py:69-71).
+    (a) Each `run_trial` carries a hypothesis that, as the prompt asks, names the earlier trial it compares
+    with (not enforced by the parser), an expected
+    effect and a predicted score `expected_val_map` (actions.py:152-170; prompts.py:125-129), made with the
+    budget and the cost table in view (prompts.py:260-262). (b) `check_config` and `get_trial_curve` are
+    schema-constrained JSON actions; their results come back as `TOOL_RESULT` messages
+    (llm_searcher.py:170-176), and unusable replies get repair turns (149-158). (c) `run_trial` goes into
+    the shared loop, which trains (runner.py:122-125); the trial record comes back as a HISTORY row of the
+    next state message (prompts.py:263-268), and in `llm_reflection` also as a lesson
+    (llm_searcher.py:184-205). Difference from ReAct: the thought is one short JSON field, and the actions
+    are not native tool calls (Q9, D2).
+36. **Why an agent at all, and not a fixed script or rule?** (`bergstra2012random`, `bergstra2011tpe`) The
+    research question is whether an LLM that plans with hypotheses spends a GPU budget better than standard
+    search. The agent is the treatment, and the script-like searchers, Random and TPE, are the controls in
+    the same loop. A hand-written rule would only encode our own priors. What makes it an agent, and where
+    it is limited, is Q31. Where the proposal gave the agent more work (data checks, selection, reports),
+    scripts now do it, because these steps must be identical for every method and the test must stay
+    isolated (Table "Deviations").
+37. **Why a single agent and not a multi-agent system?** (`liu2025agenthpo`) AgentHPO splits the work into
+    a Creator and an Executor agent. In our design the executor is fixed code, the shared loop and the
+    trainer (runner.py:55-186, D3), because the comparison needs the same executor for all four methods. A
+    second LLM agent, for example a critic, would add LLM calls of 6-13 s each per decision, more ways to
+    fail, and one more channel that the baselines do not have, which would weaken the ablation. The
+    reflection call uses the same model and the same system prompt (llm_searcher.py:191): a second role,
+    not a second agent.
+38. **What does mask mAP50-95 mean?** (`cocoeval`, `lin2014coco`) IoU = overlap area / union area of a
+    predicted and a true instance mask. At a threshold t, a prediction is a true positive if it matches an
+    unmatched true instance with IoU >= t. AP is the area under the precision-recall curve, with predictions
+    ranked by confidence. mAP50-95 is the mean AP over the 10 IoU thresholds 0.50, 0.55, ..., 0.95; with one
+    class, mAP equals AP (paper, "Metrics and Environment"). Mask and box mAP are computed the same way,
+    except that the IoU is computed on pixel masks instead of boxes. For thin, elongated cilia this matters:
+    a box around a thin, slanted structure is mostly background, so two boxes can overlap well while the
+    masks barely do. The selection score is the validation mask mAP50-95 (runner.py:32-46; Q20); box
+    mAP50-95 is a diagnostic only (PROTOCOL Section 11).
+39. **How does TPE work, and why `n_startup_trials=3`?** (`bergstra2011tpe`, `akiba2019optuna`) TPE splits
+    the observed trials into a small group of the best and the rest, fits one density l(x) to the good
+    configurations and one density g(x) to the rest, draws candidates from l(x) and takes the one with the
+    highest l(x)/g(x), which corresponds to the highest expected improvement under its model. On our
+    categorical grid the densities are smoothed frequencies of the values; `multivariate=True` models the
+    dimensions jointly (tpe.py:50). Until `n_startup_trials` trials are finished, Optuna samples at random.
+    The default is 10, more than the about 6 trials of a search, so TPE would be random search throughout;
+    with 3, about half of a search is model-based (Q7). Honest: with 3-6 observations the "good" group is
+    tiny, so TPE is weak in this budget by construction.
+40. **Temperature 0.7: is the agent reproducible?** (`qwen35`, `ollama`) Sampling is random but seeded:
+    call n of a search gets seed `1000*(r+1) + n` (sampler seed, campaign.py:290, 302; per-call counter,
+    llm_searcher.py:99). The weights are fixed by digest (campaign.yaml:27; llm_client.py:173-189), the
+    server version is pinned (0.40.21), and the prompt text is built deterministically. The settings are
+    the model card's for non-thinking mode (Q32), fixed before the tag and part of the fingerprint (Q28). We
+    do not claim bit-identical replies across machines or server versions, and MPS training is not
+    bit-reproducible: a different score changes the next prompt, and the conversation diverges from there.
+    The three repeats therefore sample the agent's behaviour as well as the training noise.
+41. **Why were the prediction overlays, auto-labelling and multimodal input from the proposal dropped?**
+    (`qwen35`) Privacy: the frames are patient-derived, so only numeric, non-image data reaches the LLM:
+    numbers, enum values, code-written text and the model's own text (Q10; tools.py:3-8;
+    tests/test_agent_privacy.py:111). An overlay tool, auto-labelling or image input would send images or
+    masks to the model, even though the model card lists a vision encoder. Side effects, not the reason: it
+    also keeps the information gap to TPE and Random smaller, and it keeps the transcripts safe to open and
+    quote. Cost: our results say nothing about what inspecting predictions would add (paper, "Deviations
+    from the Proposal"). On pseudo-labels, Vaezi and Quinn (`vaezi2024cilia`) report a validation Dice of
+    0.569 on pseudo-labelled videos against a test Dice of 0.233 on manually annotated ones. Confirm the
+    exact wording of the data permission with Tarık before you quote it.
+42. **Why YOLOv8-seg and not U-Net, Cellpose or nnU-Net?** (`jocher2023yolov8`, `aykut2025cilia`,
+    `isensee2021nnunet`; U-Net and Cellpose not yet cited) (1) Continuity: the earlier study used YOLO for
+    this task, and our question is how to tune a model under a budget, not which architecture is best.
+    (2) Instance masks: YOLOv8-seg predicts instance masks, which match the polygon labels; U-Net gives a
+    semantic mask that needs post-processing to separate instances. Cellpose is pretrained for cell and
+    nucleus shapes, whereas cilia are thin, hair-like structures. (3) Cost and search: a trial takes about
+    2-14 GPU-minutes, so several fit into one search, and nnU-Net replaces search with fixed rules from a
+    dataset fingerprint, which would leave nothing to search. Other architectures are future work.
+43. **"If your agent lost to random search, what is the contribution?"** (`bergstra2012random`,
+    `rodrigues2026llmhpo`, `chen2026fgssbo`) Use the words of the decision rule: "consistent" only if the
+    sign is the same in all 3 repeats, otherwise "inconclusive" (Q24). Result: Random `<fill in>`,
+    LLM+R `<fill in>`, LLM-R `<fill in>`, consistent in `<fill in>` of 3 repeats. Then four points.
+    (1) The test was pre-registered and budget-matched: methods, budget, seeds, the selection rule and the
+    decision rule were tagged in git (`protocol-v1`) before the first run, so a negative result is reported
+    in the same way as a positive one, and the comparison was not tuned afterwards. (2) The ablation
+    isolates the reflection call and its lessons: `<fill in>`. (3) The decision record is auditable: every
+    hypothesis, prediction, tool call and lesson is in the transcripts, so we can say why the agent did
+    worse (for example re-proposing configurations it had already trained, Q11, or how often it used its
+    tools, Q31: `<fill in>`), not only that it did. (4) It fits the literature: random search is a strong baseline when
+    only a few hyperparameters matter (`bergstra2012random`); a budget-matched study traced an LLM's early
+    lead to a default configuration (`rodrigues2026llmhpo`); FGSS-BO reports mixed effects of prose
+    reflection (`chen2026fgssbo`). In our 108-cell grid, random search samples about 6 untried cells per
+    search without replacement (searchers/random_search.py:27-32), and the model-based methods have few
+    results to learn from before the budget ends.
+44. **What did you expect, and was improvement guaranteed?** (`liu2025agenthpo`, `zhang2023llmhpo`) The
+    directional hypotheses were fixed in PROTOCOL Section 2: H1, an LLM variant selects a better model than
+    Random or TPE (H1a-H1d); H2, `llm_reflection` selects a better model than `llm_no_reflection`. Reports
+    that LLM-based HPO is competitive with few trials motivated them (paper, Introduction), but improvement
+    was a hypothesis, not a promise, and a null or negative result is reported in the same way as a
+    positive one. RQ3 (decision quality) is descriptive.

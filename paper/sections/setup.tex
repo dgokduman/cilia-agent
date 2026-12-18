@@ -14,10 +14,10 @@ a seeded greedy rule with local search assigns recordings first to test, then to
 20\% of all frames (Table~\ref{tab:data}). Of the split seeds 0--4 we took the lowest one closest to 60/20/20
 frames with at least four recordings in validation and test, decided on these counts before any training. The
 training data file has no test entry (the trainer refuses one), and only the one-shot evaluation reads the test
-split. A perceptual-hash check counts cross-split near-copies (\todo{counts}) but removes none.
+split. A perceptual-hash check (Hamming distance $\le4$) removes nothing. It finds no validation frame close to a training frame, but 20 of the 200 test frames, all from two of the seven test recordings (12 at distance 0). Before the test evaluation we therefore added a sensitivity analysis on the 120 test frames of the other five recordings.
 
 \begin{table}[t]
-\caption{Data splits by recording (split seed 2)}\label{tab:data}
+\caption{Frames and polygons of~\cite{aykut2025cilia}, split by recording (split seed 2)}\label{tab:data}
 \centering\footnotesize
 \begin{tabular}{@{}lrrrr@{}}
 \toprule
@@ -61,11 +61,12 @@ costs and tagged \cd{protocol-v1}; every run must match a campaign fingerprint (
 configurations, pilot costs and training data; model digest).
 \emph{Main campaign.} Each method runs $R=3$ searches; within a repeat the methods run in turn, in an order
 rotated by one per repeat (repeat~0: \lr, TPE, \lnr, Random). \emph{References.} Two fixed configurations are
-trained for 50 epochs with seeds 0--2 outside any budget, with the fixed settings of Table~\ref{tab:space};
-by the pilot costs, one such training takes 19--23 GPU-min. \emph{ref\_defaults} is near-default:
-YOLOv8s-seg, 640\,px, default profile, \cd{optimizer=auto} (Ultralytics then ignores lr0 and uses AdamW with
-learning rate 0.002). \emph{ref\_manual} approximates the manual setting of~\cite{aykut2025cilia}, whose
-training arguments were not found: YOLOv8s-seg, AdamW and 640\,px follow that report; 50 of its 50--100 epochs,
+trained for 50 epochs with seeds 0--2 outside any budget, with the fixed settings of Table~\ref{tab:space}
+unless stated; by the pilot costs, one such training takes $4.5+50\cdot27.9\approx1400$\,s, about
+23 GPU-min (measured: Table~\ref{tab:main}). \emph{ref\_defaults} is near-default: YOLOv8s-seg, 640\,px, default
+profile, \cd{optimizer=auto} (Ultralytics then ignores lr0 and uses AdamW with learning rate 0.002 and
+$\beta_1=0.9$). \emph{ref\_manual} approximates the manual setting of~\cite{aykut2025cilia}, whose training
+arguments were not found: YOLOv8s-seg, AdamW and 640\,px follow that report; 50 of its 50--100 epochs,
 lr0 $=10^{-3}$ and the light profile are our assumptions, the last because the report blames mosaic
 augmentation for a weaker run. \emph{Freeze and test.} The selection of every run (Eq.~\eqref{eq:select}; the
 single trial for references) is committed with the SHA-256 of its weights and tagged \cd{selections-frozen};
