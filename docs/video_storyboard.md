@@ -3,9 +3,9 @@
 Script for the project video of the DSAI 582 project (Tarık Ziya Aykut, Doğukan Gökduman). Both students
 appear on camera and both narrate. The narration is timed for 110 words per minute, a realistic pace for
 non-native speakers, plus 1 s between segments and 10 s of demo without narration. At that pace it ends near
-4:39; at 120 words per minute it ends near 4:17. The results sentences in segment 7 and the two sentences of
-segment 9 stay `<fill in>` until the single test evaluation has run. Never show preliminary or mock numbers as
-results.
+4:39; at 120 words per minute it ends near 4:18. The results sentences of segment 7 are filled in from the
+committed results (tag `results-v1`); the two sentences of segment 9 are still `<fill in>`. Never show
+preliminary or mock numbers as results.
 
 **Hard rule: no patient images anywhere in the video.** No cilia frame, overlay, prediction, thumbnail or
 page of the earlier study's report. Live demos use only the synthetic MockTrainer or the public BBBC038v1
@@ -22,14 +22,15 @@ at the end.
 | 4 | 1:27-1:59 | Tarık | code: shared loop, ledger, soft stop, hard kill | 58 |
 | 5 | 2:00-2:27 | Doğukan | code: action schema, repair, loopback client | 51 |
 | 6 | 2:28-3:03 | Tarık (Doğukan types) | live `viva_demo.py` run | 45 + 10 s demo only |
-| 7 | 3:04-3:54 | Doğukan | one real decision, then the main-results table, Fig. 2, Fig. 3 | 56 + at most 35 to fill in |
+| 7 | 3:04-3:54 | Doğukan | one real decision, then the main-results table, Fig. 2, Fig. 3 | 92 |
 | 8 | 3:55-4:18 | Tarık | threats to validity, git tags | 42 |
 | 9 | 4:19-4:39 | both | README title, repository link | 13 + at most 24 to fill in |
 
-Total: 420 written words plus at most 59 words to fill in, so at most 479 words of narration (the previous
-version had about 556). At 110 words per minute this ends near 4:39, at 120 near 4:17. If the cut runs long,
-shorten segment 6 (speed up the demo) before cutting words. Time one full read-aloud before recording; it
-should take 4:40 or less, including the demo.
+Total: 456 written words plus at most 24 words to fill in (segment 9), so at most 480 words of narration
+(the previous version had about 556). A number counts as one written word; read aloud ("point two two"), the
+numbers of segment 7 add about 9 words, about 5 s. At 110 words per minute this ends near 4:39, at 120 near
+4:18. If the cut runs long, shorten segment 6 (speed up the demo) before cutting words. Time one full
+read-aloud before recording; it should take 4:40 or less, including the demo.
 
 ---
 
@@ -135,7 +136,13 @@ should take 4:40 or less, including the demo.
      and name the repeat on the card. If no repeat has one, show the first `run_trial` decision of repeat
      `<k>` with its lesson, write "no check before training" on the card, and use the alternative third sentence
      below. If the paper's decision-trace table (`tab:trace`) shows a decision excerpt, use the same one.
-  2. The paper's main-results table (`tab:main`, Table IV in the current draft), zoomed to the test
+     **Applied to the committed results:** the selected validation scores of `llm_reflection` are r0 .327,
+     r1 .349 and r2 .351 (`runs.csv`), so `<k>` = 1. The first decision of repeat 1 that calls
+     `check_config` and ends in `run_trial` of a scored trial is the one that proposed t01 (predicted .420,
+     achieved .341, `trace_llm_reflection_r1.md`). It is also the first row of the paper's `tab:trace`
+     (rows t01-t03 of repeat 1), so the card and the paper agree, and the narration below stands as
+     written.
+  2. The paper's main-results table (`tab:main`, Table II in the current draft), zoomed to the test
      mean ± std column.
   3. `results/main_v1/figures/f1_anytime.png` (paper Fig. 2).
   4. `results/main_v1/figures/f2_val_vs_test.png` (paper Fig. 3).
@@ -143,16 +150,33 @@ should take 4:40 or less, including the demo.
   `f3_calibration` is not in the paper and is not shown. If `f5_explored_configs` is added to the paper
   later, it may replace item 4; otherwise it is not shown either. Check the figure numbers in the final PDF
   and change the spoken "Figure 2" and "Figure 3" if they moved. Doğukan on webcam.
-- **Narration** (fill in the brackets, one short sentence each, within the word limits given):
+- **Narration** (92 words: 41 for the decision, 51 for the results):
 
   > The campaign ran this same loop. Here is one real decision, from the reflection repeat with the median
   > score, a rule fixed in advance. The agent checks the cost, trains with a hypothesis and a prediction,
   > and then writes this lesson.
   >
-  > These are the pre-registered results, three repeats per method. What we learned: `<fill in, at most 15
-  > words: RQ1, which method selected the best models on test, and whether the lead appears early or grows
-  > in Figure 2>`. `<fill in, at most 10 words: RQ2, what reflection changed, a null result included>`.
-  > Figure 3 shows `<fill in, at most 10 words: the drop from validation to test>`.
+  > These are the pre-registered results. What we learned: TPE selected the best models, 0.22 on test,
+  > ahead of both agents in every repeat. The others, references included, reached 0.19 to 0.20.
+  > Reflection's validation lead in Figure 2 did not carry over. Figure 3: every model drops 0.11 to 0.16
+  > on test.
+
+  Where each spoken number comes from (test mask mAP50-95 of the selected model, primary test set):
+  - "0.22": TPE, mean .218 (r0 .209, r1 .212, r2 .233; `summary_paper.csv`, `test_results.jsonl`).
+  - "ahead of both agents in every repeat": LLM+R - TPE -.032 / -.003 / -.039 and LLM-R - TPE -.016 /
+    -.030 / -.031, both consistent by the pre-registered rule (`paired_summary.csv`).
+  - "0.19 to 0.20": LLM+R .193, LLM-R .192, Random .192, Ref. defaults .199, Ref. manual .192
+    (`summary_paper.csv`).
+  - "Reflection's validation lead": LLM+R has the highest mean selected validation score, .342 (TPE .339,
+    Random .328, LLM-R .318), and is ahead of LLM-R in 3 of 3 repeats on validation (+.024 on average).
+    On test, LLM+R - LLM-R is -.016 / +.027 / -.007 (inconclusive) and LLM+R is behind TPE in every
+    repeat (`runs.csv`, `paired_summary.csv`).
+  - "0.11 to 0.16": the drop from the selected validation score to the test score, .108 to .157 over all
+    18 runs (`test_results.jsonl`).
+
+  If asked about the near-copies in two test recordings: on the 120 frames of the other five test
+  recordings, a sensitivity analysis declared before the test evaluation, TPE still has the highest mean
+  (.186; the others .156-.175; `results/sensitivity_clean_test/main_v1/`).
 
   If the decision comes from another repeat, say "from reflection repeat `<j>`" instead of "from the
   reflection repeat with the median score". If no decision with a check exists, the third sentence is: "The
@@ -163,7 +187,7 @@ should take 4:40 or less, including the demo.
 ## 8. Honest limits (3:55-4:18), Tarık
 
 - **On screen:** `docs/PROTOCOL.md` Section 13 "Threats to validity" (scroll). Then a terminal with
-  `git tag -n`, which shows `protocol-v1` and `selections-frozen` with their messages.
+  `git tag -n`, which shows `protocol-v1`, `selections-frozen` and `results-v1` with their messages.
 - **Narration:**
 
   > With three repeats we report per-repeat differences, not p-values. It is one dataset, one machine and
@@ -262,7 +286,7 @@ Saturday afternoon slot together.
 
 **Before recording, fill in:**
 
-- the decision card and the repeat `<k>` of segment 7;
-- the results sentences of segment 7;
+- the decision card of segment 7 (repeat 1, the decision that proposed t01; copy it verbatim and abridged);
+- the results sentences of segment 7 are already filled in; only check them against the final paper;
 - the two "what I did" sentences of segment 9 (from the final `CONTRIBUTIONS.md`);
 - the repository link.

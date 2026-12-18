@@ -3,19 +3,23 @@
 Internal notes for the oral exam of the DSAI 582 project (Tarık Ziya Aykut, Doğukan Gökduman). The protocol
 is in [PROTOCOL.md](PROTOCOL.md), the design decisions D1-D19 are in [decisions.md](decisions.md), and the
 setup and run times are in [../ENVIRONMENT.md](../ENVIRONMENT.md). Every number here comes from those files,
-`configs/` and `results/`, except the two times in Q11, which come from one run's `events.jsonl`. Results
-are `<fill in>` until the single test evaluation has run.
+`configs/` and `results/`, except the two times in Q11, which come from one run's `events.jsonl`, and the
+tool-use, duplicate and prediction counts in Q31 and Q43, which we counted post hoc from the six LLM
+searches' `llm_transcript.jsonl` and `trials.jsonl`. The results are those of tag `results-v1`:
+`results/main_v1/` (primary analysis, the registered test set of 200 frames from 7 recordings) and
+`results/sensitivity_clean_test/main_v1/` (the sensitivity analysis of PROTOCOL Section 14, 120 frames from
+5 recordings). Scores are test mask mAP50-95 of the selected model unless stated otherwise.
 
-Line numbers refer to tag `protocol-v1` (commit `cc54f09`). The code must not change before the test
-evaluation, so the numbers stay valid. Paths in the code tour are relative to `src/cilia_agent/`. The
-literature answers in (f) name the key of each work in `paper/refs.bib`; a work marked "(not yet cited)" is
-not in `refs.bib`.
+Line numbers refer to tag `protocol-v1` (commit `cc54f09`). The code did not change up to tag `results-v1`
+(`git diff --stat protocol-v1 results-v1 -- src configs scripts tests` is empty), so the line numbers stay
+valid. Paths in the code tour are relative to `src/cilia_agent/`. The literature answers in (f) name the
+key of each work in `paper/refs.bib`; a work marked "(not yet cited)" is not in `refs.bib`.
 
 ---
 
 ## (a) 60-second pitch
 
-About 140 words, a little over one minute at 130 words per minute.
+About 155 words, about 70 seconds at 130 words per minute.
 
 > Cilia are hair-like structures on airway cells, and segmenting them in microscopy video by hand is slow.
 > An earlier study tuned YOLO models for this task by hand. We ask whether an LLM agent that plans every
@@ -24,7 +28,8 @@ About 140 words, a little over one minute at 130 words per minute.
 > same trainer, paired seeds, 2400 GPU-seconds per search and one selection rule. The agent is a local
 > 9-billion-parameter Qwen model that sees only numbers and text it wrote itself, never images. We tagged
 > the protocol in git before the first run, ran three repeats on one Mac, froze the selected models by hash
-> and evaluated the held-out test recordings once. With three repeats we report effect sizes, not
+> and evaluated the held-out test recordings once. On test, TPE selected the best models, and neither agent
+> variant was consistently better than random search. With three repeats we report effect sizes, not
 > significance.
 
 ---
@@ -227,7 +232,8 @@ Keep answers short, and point to the file and line when it helps. If you do not 
    so with the default, TPE would be random search for the whole budget. With 3, about half of each search
    is model-based. `multivariate=True` models interactions. Duplicate suggestions are answered from the
    history at no cost (tpe.py:66-72). It is fixed in `campaign.yaml` and in the fingerprint. Honest: TPE
-   with about 6 observations is weak by nature, and that comes from the budget.
+   with about 6 observations is weak by nature, and that comes from the budget. It still selected the
+   best models on test (Q43).
 
 **Agent and LLM**
 
@@ -386,7 +392,10 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     - No retraining on train + val.
     - `ref_manual` is an approximate reconstruction (the original `args.yaml` was not found).
     - Lessons and support labels are the LLM's own judgement.
-27. **Deviations from the proposal?** From the paper's Table "Deviations":
+    - 20 of the 200 test frames are near-copies of training or validation frames, all in 2 of the 7 test
+      recordings
+      (Q46).
+27. **Deviations from the proposal?** From the paper's Section VI-C, "Deviations from the Proposal":
     - Proposal: multimodal API LLM. Now: local Qwen 9B, numbers only.
     - Proposal: HPC jobs. Now: one M4 Pro, synchronous trials.
     - Proposal: the agent does data checks, selection and reports. Now: scripts do these, which gives the
@@ -399,7 +408,21 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     - The test set is held-out recordings, not the external set (unlabelled).
     - The Windows RTX 5070 PC was dropped before the tag.
 
-    Deviations from protocol-v1 itself go into PROTOCOL Section 14 (`<fill in>` if there are any).
+    Deviations from protocol-v1 itself are in PROTOCOL Section 14: six entries, all dated 2026-12-18, and
+    none of them changed any of the 18 runs.
+    - The status line still read "DRAFT" when `protocol-v1` was tagged (an oversight; the tag is binding).
+    - Section 7 item 11 describes a fingerprint with the git sha; since commit `fbbd416`, before the tag,
+      the fingerprint pins `code_sha256` and the config, pilot and data hashes instead.
+    - One documentation and paper commit (`5fd280e`) was made during the campaign; the code hash did not
+      change.
+    - The near-duplicate check ran after the last reference and before the freeze.
+    - Declared before any test evaluation: near-copies in 2 of the 7 test recordings, and a sensitivity
+      analysis on the 120 frames of the other 5 (Q46).
+    - Declared before the test evaluation: how to read the 50-epoch references, which lie outside the
+      searchable grid.
+
+    No run was restarted or aborted, and the test evaluation was neither forced nor resumed (every row of
+    `test_results.jsonl` has `forced: false` and `resumed: false`).
 28. **How do you know the code that ran is the code in the repository?** The first run of `main_v1` wrote
     `campaign_fingerprint.json` (campaign.py:543-565). It holds the data content hash, the config and pilot
     hashes, the seeds, the budget, the grid hash, all LLM settings including the task sentence, the TPE
@@ -452,10 +475,16 @@ Keep answers short, and point to the file and line when it helps. If you do not 
       (llm_searcher.py:9).
     - A small action space: one cell of the 108-cell grid per trial. The agent writes no code and sees no
       images.
-    - Tool use in the campaign: `check_config` in `<fill after campaign>` of `<fill after campaign>`
-      decisions, `get_trial_curve` `<fill after campaign>` times and `stop` `<fill after campaign>` times.
-      The prompt says "Always check your candidate before run_trial" (prompts.py:121); if the share of
-      checked decisions is low, say so plainly. It is part of the result.
+    - Tool use in the campaign (counted from the six `llm_transcript.jsonl` files; a decision is one
+      `propose` call, including the stop decisions and the one failed decision): `check_config` in 19 of
+      39 decisions (`llm_reflection` 9 of 16, `llm_no_reflection` 10 of 23), 20 calls in total (9 and 11);
+      `get_trial_curve` 0 times; and `stop` 2 times, once per variant, both in repeat 2, with 149 s and 257
+      s left. That was more than `min_trial_seconds` 130, so another trial could still have started. The
+      paper's 56% and 42% ("Decisions with check_config") are per-run means of the share of decision
+      slots (trial indices) with a check, so the failed decision shares a slot with the next one. The
+      prompt says "Always check your candidate before run_trial" (prompts.py:121), and about half of the
+      decisions had no check. It never read a learning curve, the one tool that returns information
+      the state message does not already hold. Say this plainly: it is part of the result (Q43).
 32. **Why is thinking off?** Qwen3.5 thinks by default (model card, `qwen35`), so `think: false`
     (campaign.yaml:28) is sent with every request (llm_client.py:145). It was a design decision made before
     the tag, not a measured result: the campaign has no thinking-on arm (campaign.yaml:11, 28). The
@@ -547,15 +576,15 @@ Notes for the demo:
 
 **This is a suggestion only.** Replace it with the real division of work from `CONTRIBUTIONS.md`. The viva
 is individual: each student is questioned alone on the proposal and the code, and each must rerun the code
-alone. So both students must be able to answer every question above and in (f), and both must be able to do
-the rerun below without help.
+alone. So both students must be able to answer every question above and in (f) and (g), and both must be
+able to do the rerun below without help.
 
 | | Tarık Ziya Aykut | Doğukan Gökduman |
 |---|---|---|
 | Areas | Earlier study and task background; data (export, conversion, split by recording, dedup, BBBC038); trainer (`trainers/`: worker, soft stop and hard kill, `validate_weights`, the `warmup_bias_lr` / `overlap_mask` / `max_det` findings); evaluation (references, freeze, single test evaluation, val-to-test drop); the agent loop (decision turns, action parser, tools, shared search loop; tour below) | Agent (`agent/`: prompts, actions, tools, cost model, memory, reflection); LLM (local Ollama, JSON-schema decoding, privacy of prompts, thinking off); campaign (`core/` loop and ledger, `campaign.py`: fingerprint, clean tree, GPU guard, resume); analysis (tables, figures F1-F5, decision quality, R = 3 statistics) |
 | Code tour files | `data/split.py`, `trainers/*`, `eval/freeze.py`, `eval/test_eval.py`, and the agent-loop tour below | `core/*`, `agent/*`, `searchers/*`, `campaign.py`, `eval/aggregate.py` |
 | Questions to lead | 3, 9-11, 13, 14, 16-23, 26, 29, 31 | 1, 2, 4-8, 12, 15, 24, 25, 28, 32 |
-| Shared | pitch, 27 (deviations), 30 (contributions), section (f) | |
+| Shared | pitch, 27 (deviations), 30 (contributions), sections (f) and (g) | |
 
 ### Rerun alone, timed (each student)
 
@@ -604,7 +633,7 @@ About 2 minutes, in this order. Paths are relative to `src/cilia_agent/`; line n
 ## (f) Proposal, literature and concepts
 
 Short answers to the proposal and literature questions. Each names the `refs.bib` keys it relies on.
-Results stay `<fill in>` until the test evaluation has run.
+Q43 uses the results of tag `results-v1`; two further results questions are in (g).
 
 33. **What is the gap compared with AgentHPO, LLAMBO and Zhang et al.?** (`liu2025agenthpo`,
     `liu2024llambo`, `zhang2023llmhpo`, `rodrigues2026llmhpo`, `guo2026asap`) Zhang et al. prompt hosted GPT
@@ -649,7 +678,7 @@ Results stay `<fill in>` until the test evaluation has run.
     the same loop. A hand-written rule would only encode our own priors. What makes it an agent, and where
     it is limited, is Q31. Where the proposal gave the agent more work (data checks, selection, reports),
     scripts now do it, because these steps must be identical for every method and the test must stay
-    isolated (Table "Deviations").
+    isolated (paper Section VI-C, "Deviations from the Proposal").
 37. **Why a single agent and not a multi-agent system?** (`liu2025agenthpo`) AgentHPO splits the work into
     a Creator and an Executor agent. In our design the executor is fixed code, the shared loop and the
     trainer (runner.py:55-186, D3), because the comparison needs the same executor for all four methods. A
@@ -674,7 +703,7 @@ Results stay `<fill in>` until the test evaluation has run.
     dimensions jointly (tpe.py:50). Until `n_startup_trials` trials are finished, Optuna samples at random.
     The default is 10, more than the about 6 trials of a search, so TPE would be random search throughout;
     with 3, about half of a search is model-based (Q7). Honest: with 3-6 observations the "good" group is
-    tiny, so TPE is weak in this budget by construction.
+    tiny, so TPE is weak in this budget by construction. It still selected the best models on test (Q43).
 40. **Temperature 0.7: is the agent reproducible?** (`qwen35`, `ollama`) Sampling is random but seeded:
     call n of a search gets seed `1000*(r+1) + n` (sampler seed, campaign.py:290, 302; per-call counter,
     llm_searcher.py:99). The weights are fixed by digest (campaign.yaml:27; llm_client.py:173-189), the
@@ -701,25 +730,161 @@ Results stay `<fill in>` until the test evaluation has run.
     nucleus shapes, whereas cilia are thin, hair-like structures. (3) Cost and search: a trial takes about
     2-14 GPU-minutes, so several fit into one search, and nnU-Net replaces search with fixed rules from a
     dataset fingerprint, which would leave nothing to search. Other architectures are future work.
-43. **"If your agent lost to random search, what is the contribution?"** (`bergstra2012random`,
+43. **"If your agent lost to random search / TPE, what is the contribution?"** (`bergstra2012random`,
     `rodrigues2026llmhpo`, `chen2026fgssbo`) Use the words of the decision rule: "consistent" only if the
-    sign is the same in all 3 repeats, otherwise "inconclusive" (Q24). Result: Random `<fill in>`,
-    LLM+R `<fill in>`, LLM-R `<fill in>`, consistent in `<fill in>` of 3 repeats. Then four points.
-    (1) The test was pre-registered and budget-matched: methods, budget, seeds, the selection rule and the
-    decision rule were tagged in git (`protocol-v1`) before the first run, so a negative result is reported
-    in the same way as a positive one, and the comparison was not tuned afterwards. (2) The ablation
-    isolates the reflection call and its lessons: `<fill in>`. (3) The decision record is auditable: every
-    hypothesis, prediction, tool call and lesson is in the transcripts, so we can say why the agent did
-    worse (for example re-proposing configurations it had already trained, Q11, or how often it used its
-    tools, Q31: `<fill in>`), not only that it did. (4) It fits the literature: random search is a strong baseline when
-    only a few hyperparameters matter (`bergstra2012random`); a budget-matched study traced an LLM's early
-    lead to a default configuration (`rodrigues2026llmhpo`); FGSS-BO reports mixed effects of prose
-    reflection (`chen2026fgssbo`). In our 108-cell grid, random search samples about 6 untried cells per
-    search without replacement (searchers/random_search.py:27-32), and the model-based methods have few
-    results to learn from before the budget ends.
+    sign is the same in all 3 repeats, otherwise "inconclusive" (Q24). Say the result first, plainly: TPE
+    selected the best models on test; neither agent variant was consistently better than random search,
+    and both were at the level of the references.
+
+    *Result* (primary test set, 200 frames from 7 recordings; r0 / r1 / r2, then mean ± SD;
+    `test_results.jsonl`, `summary_paper.csv`):
+    - TPE .209 / .212 / .233, .218 ± .013.
+    - LLM+R .177 / .209 / .194, .193 ± .016.
+    - LLM-R .193 / .182 / .201, .192 ± .010.
+    - Random .204 / .184 / .187, .192 ± .011.
+    - Context only, 50 epochs outside the grid and the budget (about 1331-1414 GPU-s each, against
+      2143-2386 GPU-s per search, `runs.csv`): Ref. defaults .205 / .177 / .213, .199 ± .019; Ref. manual
+      .205 / .184 / .188, .192 ± .011.
+
+    *Hypotheses* (PROTOCOL Section 2; per repeat, then mean; `paired_summary.csv`, H2 from `runs.csv`):
+    - H1b, LLM+R - TPE: -.032 / -.003 / -.039, mean -.024. Consistent, against the hypothesis.
+    - H1d, LLM-R - TPE: -.016 / -.030 / -.031, mean -.026. Consistent, against the hypothesis.
+    - H1a, LLM+R - Random: -.027 / +.025 / +.007, mean +.002. Inconclusive.
+    - H1c, LLM-R - Random: -.011 / -.003 / +.014, mean +.000. Inconclusive.
+    - H2, LLM+R - LLM-R: -.016 / +.027 / -.007, mean +.001. Inconclusive.
+
+    The between-repeat SDs are .010-.016, so the means of H1a, H1c and H2 are well inside the noise. A
+    consistent sign still happens by chance with probability 0.25 (Q24): say "TPE was ahead of both agents
+    in every repeat", not "TPE is better". TPE - Random (+.004 / +.028 / +.046) is not a registered
+    hypothesis; mention it only as a description.
+
+    *The validation lead did not carry over.* On validation, LLM+R had the highest mean selected score
+    (.342; TPE .339, Random .328, LLM-R .318), LLM+R - TPE was +.003 (ahead in 2 of 3), and reflection was
+    ahead of the ablation in 3 of 3 (+.004 / +.032 / +.037, mean +.024). On test, the first became
+    consistently negative and the second inconclusive. Validation differences are not the registered
+    endpoint; we name them so that nobody mistakes them for one.
+
+    *Why* (post hoc interpretation of descriptive counts, RQ3 and E1-E4):
+    - The drop from validation to test is .11 to .16 in every one of the 18 runs, larger than any
+      difference between the methods' validation means (at most .024). A validation lead of .003 says
+      nothing about test (Q45).
+    - Selection optimism: each search reports the maximum of 4-9 noisy validation scores on the same 200
+      frames. LLM+R, the method with the highest validation score, also has the largest mean drop (.149,
+      against .121-.136 for all other methods, references included).
+    - Sparse tool use: `check_config` in 19 of 39 decisions and `get_trial_curve` never (Q31). The agent
+      did not use the learning curves, an information channel that TPE does not have.
+    - Over-confident predictions: the predicted validation score was above the achieved one in 14 of 14
+      completed LLM+R trials and in 20 of 21 LLM-R trials (counted from `trials.jsonl`). MAE .070 and
+      .139, Spearman +.06 and -.40 (`decision_quality_summary.csv`), so the predictions did not rank the
+      configurations.
+    - Re-proposals: 1 (LLM+R) and 5 (LLM-R) `run_trial` attempts repeated a configuration that had already
+      been trained (counted from the transcripts; the paper's agent-diagnostics table gives the same
+      numbers). `parse_action` caught all of them; three in one LLM-R decision caused its one proposal
+      failure (Q11).
+    - Described, not explained: LLM-R selected the same configuration in all 3 repeats (YOLOv8n-seg, 640
+      px, 30 epochs, `lr0` 0.003, heavy) and tried YOLOv8s-seg in 1 of its 21 trials. TPE tried it in 11
+      of 18, and all three TPE selections are YOLOv8s-seg at 640 px with light augmentation
+      (`test_results.jsonl`, `trials.jsonl`). With 3 repeats we cannot say that this is why TPE won.
+
+    *What the project still contributes:*
+    1. A pre-registered, budget-matched protocol. Methods, budget, seeds, the selection rule and the
+       decision rule were tagged in git (`protocol-v1`) before the first run. Every search used 2143-2386
+       of its 2400 GPU-s. The negative result is reported by the same rule as a positive one would have
+       been, and the comparison was not tuned afterwards.
+    2. A reflection ablation that isolates the lessons. The reflection variant had the higher selected
+       validation score in 3 of 3 repeats, was better calibrated (MAE .070 against .139), made fewer
+       invalid actions per decision (.06 against .23, `decision_quality_paper.csv`) and tried YOLOv8s-seg
+       more often (7 of 15 trials against 1 of 21). Its test score was not higher (H2 inconclusive, mean
+       +.001). With three repeats, and sampling seeds that also differ between the variants, describe
+       this, do not call it an effect of reflection: the agent searched differently, but did not find
+       better models on test.
+    3. A frozen, single test evaluation: the selections were frozen by weights sha256 under
+       `selections-frozen` and evaluated once, with no forced or resumed row, and the results are tagged
+       `results-v1`.
+    4. An auditable decision record: every hypothesis, prediction, tool call and lesson is in the
+       transcripts. That is why we can say why the agent did not win (the counts above), not only that it
+       did not.
+    5. The near-copy finding was logged and handled by a sensitivity analysis declared before the test
+       evaluation. On the clean subset, TPE still has the highest mean (Q46).
+    6. It fits the literature: random search is a strong baseline when only a few hyperparameters matter
+       (`bergstra2012random`); a budget-matched study traced an LLM's early lead to a default
+       configuration (`rodrigues2026llmhpo`); FGSS-BO reports mixed effects of prose reflection
+       (`chen2026fgssbo`). In our 108-cell grid a search ran only 4-9 trials (Random 7-8, TPE 5-7,
+       `runs.csv`). Q7 and Q39 call TPE weak in this budget by construction; it still selected the best
+       models, so never make that claim without this result.
+
+    One-sentence version: "Under a matched GPU budget, our 9B agent did not beat TPE; with reflection its
+    validation scores were higher in every repeat, but its test scores were not; the protocol and the logs
+    let us show this and trace why."
 44. **What did you expect, and was improvement guaranteed?** (`liu2025agenthpo`, `zhang2023llmhpo`) The
     directional hypotheses were fixed in PROTOCOL Section 2: H1, an LLM variant selects a better model than
     Random or TPE (H1a-H1d); H2, `llm_reflection` selects a better model than `llm_no_reflection`. Reports
     that LLM-based HPO is competitive with few trials motivated them (paper, Introduction), but improvement
     was a hypothesis, not a promise, and a null or negative result is reported in the same way as a
-    positive one. RQ3 (decision quality) is descriptive.
+    positive one. RQ3 (decision quality) is descriptive. No H1 or H2 hypothesis was supported on test
+    (Q43).
+
+---
+
+## (g) Results: validation-to-test drop and near-copies
+
+Both questions follow from the results of tag `results-v1`. The numbers are mask mAP50-95 of the selected
+models, r0 / r1 / r2 where three values are given.
+
+45. **Why is there such a big drop from validation (~0.34) to test (~0.19)?** The method means are .318-.342
+    on validation and .192-.218 on test (`summary_paper.csv`). Per run, the drop is .108 to .157 in all 18
+    runs. The method means of the drop are .121 (TPE), .126 (LLM-R), .136 (Random) and .149 (LLM+R), and
+    .128 and .136 for the two references (`test_results.jsonl`). The protocol asks only to describe the
+    drop (E4); the explanation below is post hoc, and we cannot split it exactly into its parts.
+    - *A shift between held-out recordings.* Validation and test are two different sets of 7 whole
+      recordings (200 frames each, 399 and 350 instances; `data_summary.json`). With so few recordings,
+      which recordings land in which split moves the score a lot. The references show this most clearly:
+      each is a single trial, so there is no selection among configurations, and they still drop .108 to
+      .152.
+    - *Selection optimism.* A search reports the maximum of 4-9 validation scores, all measured on the
+      same 200 frames, and the maximum of noisy estimates is biased upwards. Within each trial, `best.pt`
+      is also the best epoch on validation fitness, for every method and the references (Q20). LLM+R, the
+      method with the highest validation score, has the largest drop. But TPE's drop (.121) is smaller
+      than the references' (.128, .136), so with 3 repeats this part cannot be measured separately.
+    - *Not leakage.* Leakage would make the test easier, not harder. Validation has no frame within Hamming
+      distance 4 of a training frame, and test has 20 (Q46). On the 120-frame subset without the two
+      affected recordings, every method scores lower, and the drop grows to .143-.180 (method means,
+      `results/sensitivity_clean_test/main_v1/`).
+    - *What follows.* Differences of at most .024 between the methods' validation means are small next
+      to a drop of .11-.16 that varies by about .05 between runs. That is why the held-out test is the
+      primary endpoint, evaluated once, and why a validation lead is never reported as a result (Q43).
+    - *What would settle it:* several validation and test splits over recordings (cross-validation). It
+      did not fit the compute budget; it is future work.
+46. **You found near-copies between test and train. What did you do, and does it change the
+    conclusion?**
+    - *What we found.* The perceptual-hash check (`prepare_data.py dedup`, 64-bit pHash, thresholds 4 and
+      8) ran after the last reference and before the freeze (`data_summary.json`, PROTOCOL Section 14).
+      No validation frame is within distance 4 of a training frame (20 are within 8). Of the 200 test
+      frames, 20 are within 4 of a training or validation frame (28 within 8), 12 of them at distance 0. All 20 come from 2 of the 7 test
+      recordings (16 of 36 and 4 of 44 frames). The split is by recording name, and the code has no
+      patient identifiers, so nothing rules out the same scene under two recording names (Q18).
+    - *What we did.* We logged it in PROTOCOL Section 14 and declared, before any test evaluation, that
+      the primary analysis stays the full registered test set. We added a sensitivity analysis: the same
+      frozen selections were evaluated once on the 120 frames of the 5 test recordings without such
+      near-copies, from a copy of `selections.json` frozen under the same tag
+      (`results/sensitivity_clean_test/main_v1/`). No frame was removed and nothing was re-split or
+      retrained. The subset was fixed before any test score existed.
+    - *Subset results* (r0 / r1 / r2, mean): TPE .164 / .193 / .200, .186; LLM-R .174 / .152 / .199,
+      .175; Ref. manual .172 / .169 / .166, .169; LLM+R .152 / .162 / .172, .162; Random .173 / .136 /
+      .158, .156; Ref. defaults .159 / .146 / .163, .156.
+    - *Paired signs on the subset* (full-set signs in Q43):
+      - H1b, LLM+R - TPE: -.012 / -.031 / -.027. Consistent against the agent, as on the full set.
+      - H1d, LLM-R - TPE: +.010 / -.041 / -.0004. Inconclusive; consistent on the full set.
+      - H1c, LLM-R - Random: +.001 / +.016 / +.041. Consistent in favour of LLM-R; inconclusive on the
+        full set.
+      - H1a, LLM+R - Random: -.021 / +.026 / +.014. Inconclusive, as on the full set.
+      - H2, LLM+R - LLM-R: -.022 / +.010 / -.027. Inconclusive, as on the full set.
+    - *Does it change the conclusion?* Not the registered one: the primary analysis is the full test set.
+      The subset agrees on the main point: TPE has the highest mean, it is ahead of LLM+R in every repeat,
+      and no agent variant is ahead of TPE in every repeat. Two verdicts change. H1c turns on a
+      margin of .001 in r0. H1d becomes inconclusive because LLM-R was ahead of TPE by .010 in r0 (r2 is
+      almost a tie, -.0004). Report them as sensitivity results, not as new
+      findings; they show how fragile a three-repeat sign rule is with 5-7 test recordings. Every method
+      scores .017-.043 lower on the subset than on the full set (mean over repeats), which fits
+      near-copies making the full test optimistic. The two removed recordings may also differ in other
+      ways, so do not claim that the near-copies alone explain it.

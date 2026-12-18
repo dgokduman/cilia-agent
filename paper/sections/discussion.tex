@@ -1,67 +1,60 @@
-% VI Discussion: claims allowed by the design, threats to validity, deviations from the 24 Oct proposal.
-% Ethics and privacy are covered in Section IV-A.
+% VI Discussion: answers, explanation, threats to validity, deviations from the 24 Oct proposal.
+% Ethics and privacy are covered in Section IV-A. Post hoc analyses are labelled as such.
 \section{Discussion}\label{sec:discussion}
 
-\begin{table}[t]
-\caption{Deviations from the project proposal and plan}\label{tab:deviations}
-\centering\footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}>{\raggedright}p{2.8cm}>{\raggedright}p{3.15cm}>{\raggedright\arraybackslash}p{2.35cm}@{}}
-\toprule
-Proposal or plan & This work & Reason \\
-\midrule
-Multimodal API LLM & local Qwen3.5-9B & data stay local \\
-UHeM HPC, RTX GPU & one Apple M4 Pro (MPS) & HPC untested \\
-$B=1800$\,s on RTX & $B=2400$\,s (MPS pilot) & MPS is slower \\
-Pilot sets repeats & $R=3$ by the schedule & one night \\
-Labelled external test & 7 held-out recordings & set unlabelled \\
-Split by video or patient & by recording & \todo{no patient ids} \\
-YOLOv8n/s/m-seg & n, s; $\le$640\,px; $\le$30 epochs & trials per search \\
-Agent: data checks, selection, report & scripts do these & test isolation \\
-Remove duplicates & near-copies counted & recording split \\
-Retraining in budget & none & equal for all \\
-\bottomrule
-\end{tabular}
-\end{table}
+\subsection{Answers and Explanation}\label{sec:claims}
+\emph{RQ1.} No. Under the same 40-GPU-min budget, neither agent selected better models than random search or
+TPE: TPE's selections scored highest on the held-out recordings and beat both agents in all three repeats,
+while the agents, Random and both references were indistinguishable (means 0.192--0.199). \emph{RQ2.} Reflection
+had no measurable effect on test; its validation lead over the ablation, like \lr{}'s over TPE, did not
+transfer.
 
-\subsection{What the Results Can and Cannot Show}\label{sec:claims}
-\todo{RQ1, RQ2 on test.} The design
-supports three statements: that the agent runs end to end within the budget plus the 60-s kill margin (largest
-overrun 0\,s in twelve searches); how the methods ranked on this dataset and budget, relative to the variation between
-repeats; and how large the effect of reflection was, including a null effect. It does not support claims of
-statistical significance, of generalization to other data, budgets or LLMs, of saved human effort, or of
-clinical benefit. The previous study blamed a weaker run on aggressive augmentation, but that run also changed
-the architecture~\cite{aykut2025cilia}; our augmentation dimension revisits this as observational evidence:
-heavy was selected only by \lnr{} (every repeat) and Random (once); 8 of the 15 lessons mention it, 7
-negatively, two on the confounded $+0.004$ difference of Table~\ref{tab:trace}.
+\emph{Why the validation leads did not transfer (post hoc).} First, every selection, the references included, lost
+0.11--0.16 from validation to test (Fig.~\ref{fig:valtest}); validation differences of 0.003--0.024 between
+methods are small against this shift and against the spread between seeds: \emph{ref\_manual} alone spreads
+by 0.032 on validation and 0.021 on test. Second, the agents explored narrowly and used their tools sparsely:
+\lnr{} trained YOLOv8s-seg in 1 of 21 trials and selected the same configuration in every repeat (n, 640\,px,
+30 epochs, lr0 $3\cdot10^{-3}$, heavy), \lr{} opened every repeat with the same configuration, and neither
+inspected a learning curve (Section~\ref{sec:diag}); the extra information the agent has over TPE
+(Section~\ref{sec:confounds}) went largely unused. Third, the predictions were over-confident and worse than a
+naive one, and lessons rest on differences as small as 0.004 (Table~\ref{tab:trace}), below the seed-to-seed
+spread. This agrees with prior findings: random search is hard to beat when few hyperparameters
+matter~\cite{bergstra2012random}, an LLM advisor's lead can stem from a default
+configuration~\cite{rodrigues2026llmhpo}, prose reflection had mixed effects~\cite{chen2026fgssbo}, and cilia
+segmentation can score far higher on validation than on test~\cite{vaezi2024cilia}. TPE's lead rests on three
+repeats (a common sign has probability $2\cdot0.5^3=0.25$ under no effect) and about two SDs: it shows what worked on this dataset and budget, not that TPE is generally better,
+and on the five recordings of the subset the verdicts of H1c and H1d change.
+
+\emph{Scope of the claims.} The design supports that the agent runs end to end within the budget plus the 60-s
+kill margin (largest overrun 0\,s in twelve searches), the ranking on this dataset and budget relative to the
+spread between repeats, and the size of the reflection effect, here null; not significance, generalization to
+other data, budgets or LLMs, saved human effort or clinical benefit. On augmentation (E5), blamed by the previous study
+for a weaker run that also changed the architecture~\cite{aykut2025cilia}, heavy was selected only by \lnr{}
+(every repeat) and Random (once); 8 of the 15 lessons mention it, 7 negatively.
 
 \subsection{Threats to Validity}\label{sec:confounds}
-\emph{Confounds.} The agent sees learning curves, a cost table, the budget and a trainer description; TPE
-sees only configuration--score pairs and Random only which configurations were tried, so an agent--TPE
-difference mixes LLM reasoning with access to information. The LLM may know Ultralytics
-defaults from pre-training; Fig.~\ref{fig:anytime} separates an early lead from a growing one but cannot rule
-this out. Random and TPE ignore cost and may start trials that the budget truncates, which is standard but
-favors the agent; a multi-fidelity method such as Hyperband~\cite{li2018hyperband} would be a stronger
-baseline. The 2.2--2.3 LLM minutes per search (Table~\ref{tab:main}) are not charged, although on one machine
-they add to the elapsed time.
-\emph{Cost measurement.} Costs are wall-clock seconds of fp32 MPS training, including data loading, which
-Ultralytics runs in the main process on MPS; MPS timing noise, the thermal state and CPU contention from other
-processes thus shift where a soft stop falls and how many trials fit. Rotating the method order spreads slow
-drift, not random noise. The cost model ignores the augmentation profile (mosaic, mixup and copy-paste slow
-loading), and the pilot used only the default profile.
-\emph{Data and power.} The 996 frames come from only 25 recordings. Selection relies on seven validation
-recordings and the test score on seven others, so both depend on a few recordings and have high variance, and
-one split seed fixes which recordings these are. Patient identifiers were not available, and two test recordings contain near-copies of training frames, which makes test scores optimistic for all methods alike (hence the sensitivity subset). Three repeats allow only descriptive comparisons, and the
-hand-drawn labels are subjective, which limits the attainable score and adds noise to it.
-\emph{Scope.} We test one LLM (9B, 4-bit) with one prompt on a small grid (108 cells, of which a search trains
-4--9). Hue and saturation jitter are off in every profile, a choice made when the frames were
-believed to be grayscale; it affects all methods alike. \bestpt{} is chosen by the Ultralytics fitness, there
-is no retraining on training and validation data, truncated trials are scored although their schedule did not
-finish, \emph{ref\_manual} is an approximate reconstruction, and lessons can be wrong.
+\emph{Confounds.} The agent sees learning curves, a cost table, the budget and a trainer description, TPE only
+configuration--score pairs and Random only which configurations were tried, so an agent--TPE difference mixes
+reasoning with access to information; the LLM may also know Ultralytics defaults from pre-training. Random and
+TPE ignore cost, which favors the agent; a multi-fidelity method such as Hyperband~\cite{li2018hyperband} would
+be a stronger baseline. LLM time (2.2--2.3\,min per search) is not charged. \emph{Costs} are wall-clock
+seconds of fp32 MPS training incl.\ data loading; timing noise, the thermal state and CPU contention shift soft
+stops and how many trials fit, and the cost model ignores the augmentation profile. \emph{Data and power.} The
+996 frames come from 25 recordings; selection and test each rest on seven recordings fixed by one split seed.
+Patient identifiers were not available, two test recordings contain near-copies of training or validation frames (hence the
+subset), three repeats allow only descriptive comparisons, and the hand-drawn labels are subjective.
+\emph{Scope.} One LLM (9B, 4-bit), one prompt and a small grid (108 cells, 4--9 trained per search) without hue
+or saturation jitter; \bestpt{} is chosen by the Ultralytics fitness, there is no retraining, truncated trials
+are scored, \emph{ref\_manual} is an approximate reconstruction, and lessons can be wrong.
 
 \subsection{Deviations from the Proposal}\label{sec:deviations}
-Table~\ref{tab:deviations} lists where the implementation differs from our proposal; methods, ablation,
-references, the equal GPU budget including failed jobs, matched seeds, validation-only selection and the single
-frozen test evaluation follow it. Two deviations matter most: the test set holds unseen recordings of the
-annotated collection, not a separately collected set, and the agent sees no images, so our results say
-nothing about what inspecting predictions would add.
+Methods, ablation, references, the equal GPU budget including failed jobs, matched seeds, validation-only
+selection and the single frozen test evaluation follow our proposal. Deviations (reason in parentheses): a local
+Qwen3.5-9B, not a multimodal API LLM (data stay local); one Apple M4 Pro, not an HPC RTX GPU (HPC untested), so
+$B=2400$\,s instead of 1800\,s (MPS is slower); $R=3$ by the schedule, not by the pilot; held-out recordings
+instead of the external test set (unlabelled); a split by recording, not by patient (no patient identifiers);
+no YOLOv8m-seg, $\le$640\,px and $\le$30 epochs (trials per search); data checks, selection and report by
+scripts, not the agent (test isolation); near-copies counted, not removed (recording split); no retraining
+(equal for all). Most important: the test set holds unseen recordings of the annotated collection, not a
+separately collected set, and the agent sees no images, so our results say nothing about what inspecting
+predictions would add.

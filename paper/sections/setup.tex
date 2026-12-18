@@ -11,26 +11,12 @@ from 25 source recordings, cut into 3-s clips of four frames, so neighboring fra
 frame-level split would inflate the validation score that every method optimizes. As the external test frames
 of~\cite[Sec.~6]{aykut2025cilia} turned out to be unlabelled, whole recordings are also held out for testing:
 a seeded greedy rule with local search assigns recordings first to test, then to validation, each closest to
-20\% of all frames (Table~\ref{tab:data}). Of the split seeds 0--4 we took the lowest one closest to 60/20/20
+20\% of all frames: 11 recordings (596 frames, 1005 instances, 14 empty frames) for training, 7 (200, 399, 6)
+for validation and 7 (200, 350, 0) for testing. Of the split seeds 0--4 we took the lowest one (seed 2) closest to 60/20/20
 frames with at least four recordings in validation and test, decided on these counts before any training. The
 training data file has no test entry (the trainer refuses one), and only the one-shot evaluation reads the test
-split. A perceptual-hash check (Hamming distance $\le4$) removes nothing. It finds no validation frame close to a training frame, but 20 of the 200 test frames, all from two of the seven test recordings (12 at distance 0). Before the test evaluation we therefore added a sensitivity analysis on the 120 test frames of the other five recordings.
-
-\begin{table}[t]
-\caption{Frames and polygons of~\cite{aykut2025cilia}, split by recording (split seed 2)}\label{tab:data}
-\centering\footnotesize
-\begin{tabular}{@{}lrrrr@{}}
-\toprule
-Split & Recordings & Frames & Instances & Empty frames \\
-\midrule
-Train & 11 & 596 & 1005 & 14 \\
-Validation & 7 & 200 & 399 & 6 \\
-Test (held out) & 7 & 200 & 350 & 0 \\
-\midrule
-Total & 25 & 996 & 1754 & 20 \\
-\bottomrule
-\end{tabular}
-\end{table}
+split. A perceptual-hash check (Hamming distance $\le4$) removes nothing. It finds no validation frame close to a training frame, but 20 of the 200 test frames close to a training or
+validation frame, all from two of the seven test recordings (12 at distance 0). Before the test evaluation we therefore added a sensitivity analysis on the 120 test frames of the other five recordings.
 
 \emph{Ethics and privacy.} The frames come from patient samples of~\cite{aykut2025cilia}, subject to the
 permission of the principal investigator (\todo{status}). All processing runs on one machine; the public
@@ -41,8 +27,8 @@ has no clinical role.
 The primary metric is the test \mapm: COCO-style average precision of instance masks over the IoU thresholds
 $0.50,0.55,\ldots,0.95$~\cite{lin2014coco,cocoeval} (with one class, mAP equals AP), computed at the training
 input size by the same validation call that produced the selection score. Secondary measures are the test mask
-mAP50, the best validation score against charged GPU time (any-time curve), and resource use: trials, failures,
-rejections, GPU time and overrun, LLM tokens and latency, and wall-clock time per search. Everything runs on one
+mAP50, the any-time curve and resource use (trials, failures, rejections, GPU time, overrun, LLM tokens and
+latency, wall-clock time). Everything runs on one
 Apple M4 Pro with 48\,GB unified memory (macOS 26.7.3, Python 3.12.13, PyTorch 2.16.0 with the MPS backend,
 Ultralytics 8.4.239, Optuna 5.1.0, Ollama 0.40.21 with \cd{qwen3.5:9b-q4\_K\_M}, digest \cd{56671c2ab938}).
 The code is available at \todo{GitHub URL} (AGPL-3.0).
@@ -50,11 +36,9 @@ The code is available at \todo{GitHub URL} (AGPL-3.0).
 \subsection{Protocol and Analysis Plan}\label{sec:protocol}
 \emph{Pilot and budget.} After an unmeasured warm-up, one 3-epoch trial (default profile) per network and
 input size measured 11.2 (n, 512\,px), 17.1 (n, 640), 19.2 (s, 512) and 27.9\,s (s, 640) per epoch and an
-overhead of 4.5\,s. A searched trial thus costs
-about 116\,s (n, 512\,px, 10 epochs) to 842\,s (s, 640\,px, 30 epochs). We kept the grid and set $B=2400$\,s,
+overhead of 4.5\,s. A searched trial thus costs about 116\,s (n, 512\,px, 10 epochs) to 842\,s (s, 640\,px, 30 epochs). We kept the grid and set $B=2400$\,s,
 for which a simulation with these costs gives about six Random trials per search, and $\cmin=130$\,s (the
-cheapest configuration plus the soft-stop reserve). The pilot trials reached a validation \mapm{} of 0.15--0.22
-after three epochs: the pipeline learns, but such short runs are far from converged.
+cheapest configuration plus the soft-stop reserve).
 \emph{Pre-registration.} Before the main runs, the protocol (\cd{docs/PROTOCOL.md}: split hash,
 configurations, prompts, budget, repeats, analysis plan, trace rule) was committed with the code and pilot
 costs and tagged \cd{protocol-v1}; every run must match a campaign fingerprint (hashes of code,
@@ -62,8 +46,7 @@ configurations, pilot costs and training data; model digest).
 \emph{Main campaign.} Each method runs $R=3$ searches; within a repeat the methods run in turn, in an order
 rotated by one per repeat (repeat~0: \lr, TPE, \lnr, Random). \emph{References.} Two fixed configurations are
 trained for 50 epochs with seeds 0--2 outside any budget, with the fixed settings of Table~\ref{tab:space}
-unless stated; by the pilot costs, one such training takes $4.5+50\cdot27.9\approx1400$\,s, about
-23 GPU-min (measured: Table~\ref{tab:main}). \emph{ref\_defaults} is near-default: YOLOv8s-seg, 640\,px, default
+unless stated (about 23 GPU-min each, Table~\ref{tab:main}). \emph{ref\_defaults} is near-default: YOLOv8s-seg, 640\,px, default
 profile, \cd{optimizer=auto} (Ultralytics then ignores lr0 and uses AdamW with learning rate 0.002 and
 $\beta_1=0.9$). \emph{ref\_manual} approximates the manual setting of~\cite{aykut2025cilia}, whose training
 arguments were not found: YOLOv8s-seg, AdamW and 640\,px follow that report; 50 of its 50--100 epochs,
@@ -71,13 +54,13 @@ lr0 $=10^{-3}$ and the light profile are our assumptions, the last because the r
 augmentation for a weaker run. \emph{Freeze and test.} The selection of every run (Eq.~\eqref{eq:select}; the
 single trial for references) is committed with the SHA-256 of its weights and tagged \cd{selections-frozen};
 the test script refuses to run unless tag, hashes and fixed settings match, and then evaluates each selection
-once.
+once (and once on the subset).
 
 \emph{Analysis plan.}\label{sec:analysis} For RQ1 and RQ2, the primary outcome is the test \mapm{} of the
 selected models: mean $\pm$ sample standard deviation over the three repeats and the three values. Methods are paired by repeat (same seed schedule,
 adjacent time block), so we also report paired differences per repeat and how many repeats a method leads. We
 run no significance tests: with three pairs, an exact two-sided Wilcoxon signed-rank test cannot reach
 $p<0.25$. We call a difference consistent only if it has the same sign in all three repeats, and we compare its
-size with the spread between repeats. A reference training costs less than one search budget, so a reference
-that matches or beats the searches is reported as evidence that search did not pay off at this budget, i.e., a
-default-configuration effect~\cite{rodrigues2026llmhpo}.
+size with the spread between repeats. References are context, not budget-matched; as declared before
+the test evaluation, a reference that beats the searches would mean that the budget is better spent on one
+longer run of a sensible configuration, a limit of the shared grid, not an effect of defaults alone.
