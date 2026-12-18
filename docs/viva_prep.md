@@ -531,7 +531,7 @@ ollama --version && ollama list && ollama ps
 .venv/bin/python scripts/check_env.py
 .venv/bin/python scripts/check_env.py --skip-ollama          # if Ollama is not running
 
-# 2. Fast test suite: no GPU, no LLM, about 20 s (178 tests at the tag)
+# 2. Fast test suite: no GPU, no LLM, about 20 s (182 tests at the tag)
 .venv/bin/pytest -m "not slow and not ollama"
 #    optional: .venv/bin/pytest -m ollama   (6 live-LLM tests, a few minutes)
 #    optional: .venv/bin/pytest -m slow     (real 1- and 3-epoch trainings on coco8-seg, about 12 s once cached)
@@ -596,7 +596,7 @@ and the scripted stand-in is not a model. Nobody else types.
 |---|---|---|---|
 | 0 | `ollama --version && ollama list && ollama ps` | seconds; 0.40.21, `56671c2ab938`, no model loaded | `<fill in>` / `<fill in>` |
 | 1 | `.venv/bin/python scripts/check_env.py` | no FAIL lines | `<fill in>` / `<fill in>` |
-| 2 | `.venv/bin/pytest -m "not slow and not ollama"` | about 20 s, 178 tests (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
+| 2 | `.venv/bin/pytest -m "not slow and not ollama"` | about 20 s, 182 tests (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
 | 3 | `.venv/bin/python scripts/viva_demo.py --fake-llm` | seconds (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
 | 4 | `.venv/bin/python scripts/viva_demo.py` | about 1 min, 3-4 trials, `[SYNTHETIC]` scores (ENVIRONMENT.md) | `<fill in>` / `<fill in>` |
 

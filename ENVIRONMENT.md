@@ -174,7 +174,7 @@ Measured on the M4 Pro:
 
 | Task | Time |
 |---|---|
-| `pytest -m "not slow and not ollama"` | about 20 s (178 tests on 2026-12-18) |
+| `pytest -m "not slow and not ollama"` | about 20 s (182 tests on 2026-12-18) |
 | `pytest -m ollama` (6 tests, live qwen3.5:9b) | a few minutes (3-4 min before the prompt changes of 2026-12-18) |
 | `pytest -m slow` (3 tests, after the first download) | about 12 s |
 | One LLM call (decision or reflection) | 6-13 s, including 1-1.6 s model reload |
