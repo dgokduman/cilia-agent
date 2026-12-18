@@ -1,0 +1,571 @@
+{
+  "dataset": "BBBC038v1 (2018 Data Science Bowl stage 1)",
+  "source": "https://bbbc.broadinstitute.org/BBBC038",
+  "license": "CC0 1.0",
+  "citation": "Caicedo et al., Nature Methods 16, 1247-1253 (2019); Ljosa et al., Nature Methods 9, 637 (2012)",
+  "split_version": "bbbc038_split_v1",
+  "seed": 0,
+  "val_frac_target": 0.2,
+  "split_csv": "splits/bbbc038_split_v1.csv",
+  "split_csv_sha256": "9d9edd68055e1d7935df84e58eb0a1dfff8bc4113e55f0881a30dd6d7687100a",
+  "yolo_dataset": "~/datasets/bbbc038/yolo_v1",
+  "files": {
+    "stage1_train.zip": {
+      "sha256": "dcb6edc2690f137406638b2309581a71522c4dff19157d118453b448dcddcb68",
+      "expected": "dcb6edc2690f137406638b2309581a71522c4dff19157d118453b448dcddcb68",
+      "verified": true
+    },
+    "stage1_test.zip": {
+      "sha256": "c097954151884341448a5c77aab21f581815ad9cad203ff2ff38d6947c9f0733",
+      "expected": "c097954151884341448a5c77aab21f581815ad9cad203ff2ff38d6947c9f0733",
+      "verified": true
+    },
+    "stage1_solution.csv": {
+      "sha256": "b697d9ae093d72079f45adea7e9823204d3f67dd5ab657f68ce86ab988fc32f9",
+      "expected": "b697d9ae093d72079f45adea7e9823204d3f67dd5ab657f68ce86ab988fc32f9",
+      "verified": true
+    },
+    "metadata.xlsx": {
+      "sha256": "3ebf48d0b562a8044854d64b3675cf35d49b6e9e84f34346184236130ac40be9",
+      "expected": null,
+      "verified": null
+    }
+  },
+  "class_names": {
+    "0": "nucleus"
+  },
+  "conversion": {
+    "contours": "cv2.findContours RETR_EXTERNAL + CHAIN_APPROX_SIMPLE (NONE fallback for 1-px shapes)",
+    "multi_component": "largest 8-connected component kept",
+    "simplify_eps_px": 0.0,
+    "coordinates": "(pixel_index + 0.5) / size, 6 decimals",
+    "fidelity_metric": "IoU of the written label line rasterised like Ultralytics (int truncation + cv2.fillPoly at native size) vs. the source mask",
+    "images": "3-channel RGB PNG named <image_id>.png (alpha dropped, grayscale replicated)",
+    "test_labels": "stage1_solution.csv run-lengths (column-major, 1-indexed), all rows",
+    "solution_usage_rows": {
+      "Public": 4152
+    },
+    "test_mask_overlap_pixels": 0,
+    "train_dirs_with_extra_images": 0,
+    "alpha_not_opaque_images": 0
+  },
+  "splits": {
+    "train": {
+      "images": 537,
+      "instances": 24764,
+      "instances_per_image": {
+        "n": 537,
+        "min": 1.0,
+        "median": 28.0,
+        "mean": 46.1155,
+        "p95": 138.4,
+        "max": 375.0
+      },
+      "image_with_most_instances": "a102535b0e88374bea4a1cfd9ee7cb3822ff54f4ab2a9845d428ec22f9ee2288",
+      "image_sizes_wxh": {
+        "256x256": 267,
+        "320x256": 90,
+        "696x520": 74,
+        "360x360": 73,
+        "1024x1024": 13,
+        "640x512": 10,
+        "1272x603": 5,
+        "347x260": 4,
+        "1388x1040": 1
+      },
+      "modality_mix": {
+        "fluorescence": 438,
+        "brightfield": 13,
+        "histology": 86
+      },
+      "modality_fraction": {
+        "fluorescence": 0.8156,
+        "brightfield": 0.0242,
+        "histology": 0.1601
+      },
+      "fidelity": {
+        "source_masks": 24764,
+        "degenerate_skipped": 0,
+        "multi_component_masks": 8,
+        "pixels_lost_to_largest_component": 203,
+        "masks_with_added_pixels_holes_filled": 357,
+        "pixels_added": 2270,
+        "raster_iou": {
+          "n": 24764,
+          "min": 0.5376,
+          "median": 1.0,
+          "mean": 0.9998,
+          "p95": 1.0,
+          "max": 1.0
+        },
+        "raster_iou_p01": 0.9982,
+        "frac_iou_below_0.9": 0.000444,
+        "frac_iou_below_0.5": 0.0,
+        "points_per_polygon": {
+          "n": 24764,
+          "min": 3.0,
+          "median": 26.0,
+          "mean": 29.2259,
+          "p95": 65.0,
+          "max": 172.0
+        },
+        "shoelace_area_over_pixel_count": {
+          "n": 24764,
+          "min": 0.0,
+          "median": 0.8981,
+          "mean": 0.8731,
+          "p95": 0.9586,
+          "max": 1.7276
+        }
+      },
+      "groups": 221
+    },
+    "val": {
+      "images": 133,
+      "instances": 4697,
+      "instances_per_image": {
+        "n": 133,
+        "min": 1.0,
+        "median": 24.0,
+        "mean": 35.3158,
+        "p95": 110.4,
+        "max": 199.0
+      },
+      "image_with_most_instances": "e23e11414ee645b51081fb202d38b793f0c8ef2940f8228ded384899d21b02c2",
+      "image_sizes_wxh": {
+        "256x256": 67,
+        "320x256": 22,
+        "360x360": 18,
+        "696x520": 18,
+        "1024x1024": 3,
+        "640x512": 3,
+        "1272x603": 1,
+        "347x260": 1
+      },
+      "modality_mix": {
+        "fluorescence": 108,
+        "brightfield": 3,
+        "histology": 22
+      },
+      "modality_fraction": {
+        "fluorescence": 0.812,
+        "brightfield": 0.0226,
+        "histology": 0.1654
+      },
+      "fidelity": {
+        "source_masks": 4697,
+        "degenerate_skipped": 0,
+        "multi_component_masks": 3,
+        "pixels_lost_to_largest_component": 29,
+        "masks_with_added_pixels_holes_filled": 68,
+        "pixels_added": 562,
+        "raster_iou": {
+          "n": 4697,
+          "min": 0.9091,
+          "median": 1.0,
+          "mean": 0.9999,
+          "p95": 1.0,
+          "max": 1.0
+        },
+        "raster_iou_p01": 0.9992,
+        "frac_iou_below_0.9": 0.0,
+        "frac_iou_below_0.5": 0.0,
+        "points_per_polygon": {
+          "n": 4697,
+          "min": 4.0,
+          "median": 26.0,
+          "mean": 30.7492,
+          "p95": 74.0,
+          "max": 219.0
+        },
+        "shoelace_area_over_pixel_count": {
+          "n": 4697,
+          "min": 0.0,
+          "median": 0.9046,
+          "mean": 0.881,
+          "p95": 0.9624,
+          "max": 1.0393
+        }
+      },
+      "groups": 53
+    },
+    "test": {
+      "images": 65,
+      "instances": 4152,
+      "instances_per_image": {
+        "n": 65,
+        "min": 3.0,
+        "median": 34.0,
+        "mean": 63.8769,
+        "p95": 243.0,
+        "max": 329.0
+      },
+      "image_with_most_instances": "432f367a4c5b5674de2e2977744d10289a064e5704b21af6607b4975be47c580",
+      "image_sizes_wxh": {
+        "256x256": 24,
+        "640x512": 8,
+        "680x512": 8,
+        "253x519": 4,
+        "347x260": 4,
+        "348x520": 4,
+        "348x524": 4,
+        "696x520": 4,
+        "161x519": 2,
+        "162x519": 2,
+        "239x390": 1
+      },
+      "modality_mix": {
+        "fluorescence": 53,
+        "brightfield": 0,
+        "histology": 12
+      },
+      "modality_fraction": {
+        "fluorescence": 0.8154,
+        "brightfield": 0.0,
+        "histology": 0.1846
+      },
+      "fidelity": {
+        "source_masks": 4152,
+        "degenerate_skipped": 0,
+        "multi_component_masks": 1,
+        "pixels_lost_to_largest_component": 12,
+        "masks_with_added_pixels_holes_filled": 0,
+        "pixels_added": 0,
+        "raster_iou": {
+          "n": 4152,
+          "min": 0.8947,
+          "median": 1.0,
+          "mean": 1.0,
+          "p95": 1.0,
+          "max": 1.0
+        },
+        "raster_iou_p01": 1.0,
+        "frac_iou_below_0.9": 0.000241,
+        "frac_iou_below_0.5": 0.0,
+        "points_per_polygon": {
+          "n": 4152,
+          "min": 4.0,
+          "median": 26.0,
+          "mean": 30.2551,
+          "p95": 69.0,
+          "max": 206.0
+        },
+        "shoelace_area_over_pixel_count": {
+          "n": 4152,
+          "min": 0.4091,
+          "median": 0.8897,
+          "mean": 0.8728,
+          "p95": 0.9523,
+          "max": 0.9867
+        }
+      }
+    }
+  },
+  "totals": {
+    "images": 735,
+    "instances": 33613,
+    "train_val_groups": 274
+  },
+  "max_instances_per_image": {
+    "train": 375,
+    "val": 199,
+    "test": 329
+  },
+  "ultralytics_max_det_note": "max instances per image: train 375, val 199, test 329; Ultralytics' default max_det=300 caps predictions per image, so use max_det >= 400 for val/test",
+  "grouping": {
+    "pool": "stage1_train only",
+    "dup_params": {
+      "phash_max": 10,
+      "thumb_corr_min": 0.9,
+      "thumb_corr_alone": 0.95,
+      "thumb_size": 32
+    },
+    "edge_params": {
+      "strict_corr": 0.9,
+      "strict_min_detail": 2.0,
+      "mutual_corr": 0.75,
+      "mutual_min_detail": 1.0,
+      "max_mad_ratio": 1.5,
+      "highpass_window": 31
+    },
+    "near_duplicate_pairs": 1,
+    "near_duplicate_pairs_list": [
+      {
+        "a": "20b20ab049372d184c705acebe7af026d3580f5fd5a72ed796e3622e1685af2f",
+        "b": "cb4df20a83b2f38b394c67f1d9d4aef29f9794d5345da3576318374ec3a11490",
+        "phash_distance": 4,
+        "thumb_corr": 0.9806
+      }
+    ],
+    "phash_only_candidates": 2,
+    "tile_edges": {
+      "strict": 437,
+      "mutual": 51
+    },
+    "layout_conflicts": 0,
+    "tiles_sharing_a_grid_position": 2,
+    "groups": 274,
+    "group_size_histogram": {
+      "1": 133,
+      "2": 33,
+      "3": 12,
+      "4": 86,
+      "6": 1,
+      "8": 5,
+      "9": 1,
+      "12": 3
+    },
+    "largest_group": 12,
+    "linked_pairs_crossing_split": 0,
+    "stratum": "modality|WxH (image size is a proxy for source collection, see metadata check)",
+    "strata_train_val": {
+      "brightfield|1024x1024": {
+        "train": 13,
+        "val": 3
+      },
+      "fluorescence|1272x603": {
+        "train": 5,
+        "val": 1
+      },
+      "fluorescence|1388x1040": {
+        "train": 1,
+        "val": 0
+      },
+      "fluorescence|256x256": {
+        "train": 267,
+        "val": 67
+      },
+      "fluorescence|320x256": {
+        "train": 4,
+        "val": 0
+      },
+      "fluorescence|347x260": {
+        "train": 4,
+        "val": 1
+      },
+      "fluorescence|360x360": {
+        "train": 73,
+        "val": 18
+      },
+      "fluorescence|640x512": {
+        "train": 10,
+        "val": 3
+      },
+      "fluorescence|696x520": {
+        "train": 74,
+        "val": 18
+      },
+      "histology|320x256": {
+        "train": 86,
+        "val": 22
+      }
+    },
+    "metadata_groups_used": false
+  },
+  "test_overlap": {
+    "note": "reported only - test images were NOT removed; the decision is the authors'",
+    "test_train_near_duplicate_pairs": 4,
+    "test_images_near_duplicating_train": 4,
+    "test_train_phash_only_candidates": 4,
+    "near_duplicates": [
+      {
+        "test_id": "0a849e0eb15faa8a6d7329c3dd66aabe9a294cccb52ed30a90c8ca99092ae732",
+        "train_id": "7c318172e976ae5a962c9c7a4e9fe46d7fb985765ddd3a3e2108e893a90b92b2",
+        "train_split": "val",
+        "phash_distance": 0,
+        "thumb_corr": 0.9995
+      },
+      {
+        "test_id": "4be73d68f433869188fe5e7f09c7f681ed51003da6aa5d19ce368726d8e271ee",
+        "train_id": "9cdac2870cfe65b6cb61bd151020068a3b427118a27343767b07ea39483fee32",
+        "train_split": "val",
+        "phash_distance": 0,
+        "thumb_corr": 0.9995
+      },
+      {
+        "test_id": "697a05c6fe4a07c601d46da80885645ad574ea19b47ee795ccff216c9f1f1808",
+        "train_id": "0287e7ee5b007c91ae2bd7628d09735e70496bc6127ecb7f3dd043e04ce37426",
+        "train_split": "val",
+        "phash_distance": 0,
+        "thumb_corr": 0.9996
+      },
+      {
+        "test_id": "7f4cbe0b36b5d09466476a7d4e01f4f976c67872d549f4ff47b3e1e3a2b403af",
+        "train_id": "abbfff07379bceb69dba41dad8b0db5eb80cc8baf3d4af87b7ee20b0dac32215",
+        "train_split": "val",
+        "phash_distance": 0,
+        "thumb_corr": 0.9996
+      }
+    ],
+    "test_train_tile_edges": 4,
+    "test_images_adjacent_to_train_tiles": 3,
+    "tile_edges": [
+      {
+        "test_id": "df40099c6306ca1f47fcc8a62e2fa39486d4e223177afdc51b2ad189691802d8",
+        "train_id": "9bb6e39d5f4415bc7554842ee5d1280403a602f2ba56122b87f453a62d37c06e",
+        "train_split": "train",
+        "corr": 0.9125
+      },
+      {
+        "test_id": "191b2b2205f2f5cc9da04702c5d422bc249faf8bca1107af792da63cccfba829",
+        "train_id": "5419302571113e9aa74c7c0a9575333ca539b871a16c86ee92b35170b4ddc52e",
+        "train_split": "val",
+        "corr": 0.9771
+      },
+      {
+        "test_id": "648c8ffa496e1716017906d0bf135debfc93386ae86aa3d4adbda9a505985fd9",
+        "train_id": "05a8f65ebd0b30d3b210f30b4d640c847c2e710d0d135e0aeeaccbe1988e3b6e",
+        "train_split": "train",
+        "corr": 0.9135
+      },
+      {
+        "test_id": "df40099c6306ca1f47fcc8a62e2fa39486d4e223177afdc51b2ad189691802d8",
+        "train_id": "19f0653c33982a416feed56e5d1ce6849fd83314fd19dfa1c5b23c6b66e9868a",
+        "train_split": "train",
+        "corr": 0.8737
+      }
+    ],
+    "test_test_near_duplicate_pairs": 0,
+    "test_test_tile_edges": 41
+  },
+  "metadata": {
+    "sheets": {
+      "Suppl. Table S1": [
+        "id",
+        "project_id",
+        "image_set",
+        "image_group",
+        "cell_type",
+        "num_images",
+        "original_res",
+        "crop_size",
+        "SNR",
+        "contrast_ratio",
+        "total_nuclei",
+        "avg_obj_size",
+        "stain_type"
+      ],
+      "Suppl. Table S2": [
+        "",
+        "Group",
+        "Strategy",
+        "Recall@0.5",
+        "Precision@0.5",
+        "F1@0.5",
+        "Recall@0.7",
+        "Precision@0.7",
+        "F1@0.7",
+        "",
+        "",
+        ""
+      ],
+      "Suppl. Table S3": [
+        "Submission",
+        "F1",
+        "Jaccard",
+        "Official_Score",
+        "Precision",
+        "Recall",
+        "Threshold"
+      ]
+    },
+    "per_image_ids": false,
+    "note": "one row per source collection (no image ids) - usable for cross-checks, not for grouping",
+    "num_images_by_image_set": {
+      "training": 670,
+      "test": 106,
+      "validation": 65
+    },
+    "training_crop_size_check": {
+      "1024x1024": {
+        "metadata": 16,
+        "observed": 16,
+        "collections": [
+          "p_14ISBI"
+        ],
+        "source_images_implied": 16.0,
+        "groups_found": 16
+      },
+      "1040x1388": {
+        "metadata": 1,
+        "observed": 1,
+        "collections": [
+          "p_07mito_fibro"
+        ],
+        "source_images_implied": 1.0,
+        "groups_found": 1
+      },
+      "256x256": {
+        "metadata": 334,
+        "observed": 334,
+        "collections": [
+          "bbbc002",
+          "bbbc018",
+          "p_16ure_human",
+          "p_16ure_pig"
+        ],
+        "source_images_implied": 83.5,
+        "groups_found": 135
+      },
+      "256x320": {
+        "metadata": 112,
+        "observed": 112,
+        "collections": [
+          "p_15Stachler_bw",
+          "p_15Stachler_c1",
+          "p_15Stachler_c2",
+          "p_17Marinaccio"
+        ],
+        "source_images_implied": 28.0,
+        "groups_found": 28
+      },
+      "260x347": {
+        "metadata": 5,
+        "observed": 5,
+        "collections": [
+          "p_07mito"
+        ],
+        "source_images_implied": 1.2,
+        "groups_found": 5
+      },
+      "360x360": {
+        "metadata": 91,
+        "observed": 91,
+        "collections": [
+          "p_17Moscow"
+        ],
+        "source_images_implied": 22.8,
+        "groups_found": 12
+      },
+      "512x640": {
+        "metadata": 13,
+        "observed": 13,
+        "collections": [
+          "p_15jager"
+        ],
+        "source_images_implied": 13.0,
+        "groups_found": 12
+      },
+      "520x696": {
+        "metadata": 92,
+        "observed": 92,
+        "collections": [
+          "bbbc022",
+          "p_06Eggert"
+        ],
+        "source_images_implied": 55.2,
+        "groups_found": 60
+      },
+      "603x1272": {
+        "metadata": 6,
+        "observed": 6,
+        "collections": [
+          "p_17Keller"
+        ],
+        "source_images_implied": 6.0,
+        "groups_found": 5
+      }
+    },
+    "training_crop_sizes_match": true
+  }
+}
