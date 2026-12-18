@@ -62,5 +62,35 @@
     "polygon_holes_ignored": 14,
     "polygons_from_polygon": 1754
   },
-  "warnings": []
+  "warnings": [],
+  "dedup": {
+    "hash": "imagehash.phash 64-bit",
+    "thresholds": [
+      4,
+      8
+    ],
+    "n_images": {
+      "train": 596,
+      "val": 200,
+      "test": 200
+    },
+    "val_vs_train": {
+      "n_query": 200,
+      "min_dist_le_4": 0,
+      "min_dist_le_8": 20,
+      "min_dist_median": 16.0
+    },
+    "train_vs_train_reference": {
+      "n_query": 596,
+      "min_dist_le_4": 572,
+      "min_dist_le_8": 593,
+      "min_dist_median": 0.0
+    },
+    "test_vs_train_val": {
+      "n_query": 200,
+      "min_dist_le_4": 20,
+      "min_dist_le_8": 28,
+      "min_dist_median": 16.0
+    }
+  }
 }

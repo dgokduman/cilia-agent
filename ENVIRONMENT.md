@@ -203,7 +203,7 @@ reboot, run the same command again.
 | Symptom | Cause / action |
 |---|---|
 | `DirtyTree` | The real campaign found uncommitted changes (the message gives only their number; see `git status`). Before the campaign: commit them. During the campaign: stash them, never commit. |
-| `CampaignMismatch` | Settings, data content, code or the git commit differ from `campaigns/<cid>/campaign_fingerprint.json` (the message lists the keys). Restore them, or start a new campaign id and log it in the PROTOCOL deviations log. |
+| `CampaignMismatch` | Settings, data content or code differ from `campaigns/<cid>/campaign_fingerprint.json` (the message lists the keys). Restore them, or start a new campaign id and log it in the PROTOCOL deviations log. |
 | `RunIncomplete: half-finished runs` | Rerun with `--restart-run`. The partial run is moved to `campaigns/<cid>/_aborted/`; log it in the deviations log. |
 | Ollama outage during an LLM search | The manifest status becomes `llm_server_failure`, `search_result.json` is renamed to `search_result.server_failure.json` and the script stops. Start the Ollama app, run `check_env.py`, then rerun with `--restart-run`. |
 | `GPUBusy` | Another Ollama client keeps a model loaded. Stop it (`ollama ps`), then rerun. |

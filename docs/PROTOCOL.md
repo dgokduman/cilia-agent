@@ -1,6 +1,6 @@
 # Pre-registered experimental protocol (protocol-v1)
 
-**Status: DRAFT.** This protocol becomes binding when the students commit it together with the code,
+**Status: binding since tag `protocol-v1` (the status line was not updated before tagging; see Section 14).** This protocol became binding when the students commit it together with the code,
 the configs and `results/pilot_costs.json`, and tag the commit, **before the first run of the main
 campaign**:
 
@@ -535,4 +535,9 @@ in the paper; this log covers deviations from protocol-v1.
 
 | Date (UTC) | What changed | Why | Runs affected | Decided by |
 |---|---|---|---|---|
-| `<fill in>` | | | | |
+| 2026-12-18 | The status line of this file still read "DRAFT" when `protocol-v1` was tagged. | Oversight. The annotated tag `protocol-v1` is what makes the protocol binding. | None. | D. Gökduman |
+| 2026-12-18 | Section 7 item 11 describes a fingerprint with the git sha and "no commit" during the campaign. Since commit `fbbd416` (before the tag), the fingerprint pins `code_sha256` of `src/cilia_agent/**/*.py` plus the config, pilot and data hashes; the git sha is recorded as information only, and every run script still requires a clean tree when it starts. | So that paper and documentation commits cannot stop a run, while any code change still does. | None. `git diff --stat protocol-v1 HEAD -- src configs scripts tests results/pilot_costs.json` was empty for all 18 runs. | D. Gökduman |
+| 2026-12-18 | One documentation/paper-only commit (`5fd280e`) was made during the campaign. | Paper drafting. | None (code hash unchanged; the tree was clean when each run script started). | D. Gökduman |
+| 2026-12-18 | The near-duplicate check (`prepare_data.py dedup`) ran after the last reference and before the freeze; its counts were added to `results/data_summary.json`. | Section 3 promises these counts; running it earlier would have dirtied the tree during the campaign. | None. | D. Gökduman |
+| 2026-12-18 | **Declared before any test evaluation.** The check found no validation frame within Hamming distance 4 of a training frame (20 within 8), but 20 of the 200 test frames are within 4 of a training frame (12 at distance 0), all from 2 of the 7 test recordings (16 of 36 and 4 of 44 frames). The primary analysis is unchanged: the full test set as registered. Added a **sensitivity analysis**: the same frozen selections are evaluated once on the 120 test frames of the 5 test recordings without such near-copies (`results/sensitivity_clean_test/main_v1/`, a copy of `selections.json` frozen under the same tag). It is reported next to the primary result and labelled as a sensitivity analysis. | A split by recording does not rule out the same scene appearing under two recording names. Near-copies make the test score optimistic for all methods; the subset shows whether the ranking depends on them. | None of the 18 runs; 18 additional test evaluations on the subset. | D. Gökduman |
+| 2026-12-18 | Reading of the references (clarification, declared before the test evaluation): both references train for 50 epochs, outside the searchable grid {10, 20, 30}. If a reference beats the searches, this is read as "the budget is better spent on one longer run of a sensible configuration", a limitation of the shared grid, not as an effect of default settings alone. | Avoids a post hoc reading of the references. | None. | D. Gökduman |

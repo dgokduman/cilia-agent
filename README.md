@@ -162,13 +162,13 @@ training on the public `coco8-seg` set: `python scripts/smoke_train.py`. Any run
 **Same settings and code for every run of a campaign.** The first run of a campaign writes
 `campaigns/<cid>/campaign_fingerprint.json`: trainer, device, `dataset_id`, a content hash of the training
 data, the hashes of the config files and of `results/pilot_costs.json`, seeds, budget, search space, LLM
-settings (including the task description), git sha and a hash of the package code. Every later run of that
+settings (including the task description) and a hash of the package code (the git sha is recorded as information only). Every later run of that
 campaign (`run_campaign.py`, `run_search.py`, `run_references.py`) must match it exactly, otherwise it stops
 with `CampaignMismatch`. In addition, the real campaign id (`main_v1`) starts runs only from a committed,
 clean git tree (`DirtyTree` otherwise; git-ignored files such as `campaigns/` do not count). In practice:
 
-- commit everything before the first run, and make **no commit** until the campaign and the references are
-  finished, because a new git sha stops every later run of `main_v1`;
+- commit everything before the first run. Commits that touch only the paper or the documentation are allowed
+  during the campaign, but the tree must be clean whenever a run script starts;
 - do not edit code during the campaign: the code hash is checked again for every run;
 - the tree is checked once per process, so start the references in the same command as the campaign (step
   6), and edit the paper only after both have finished or in a separate clone;

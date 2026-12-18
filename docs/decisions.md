@@ -160,9 +160,9 @@ experimental rules are in [PROTOCOL.md](PROTOCOL.md).
 
 ### D17. Campaign fingerprint and clean-tree rule
 - **Decision.** The first run of a campaign writes `campaign_fingerprint.json` (settings, data content
-  hash, config and pilot hashes, LLM settings, git sha, code hash). Every later run must match it, and the
+  hash, config and pilot hashes, LLM settings, code hash; the git sha is information only). Every later run must match it, and the
   real campaign id starts runs only from a committed, clean tree.
-- **Why.** All 18 runs then provably ran under identical settings, data and code, and the recorded git sha
+- **Why.** All 18 runs then provably ran under identical settings, data and code, and the recorded code hash
   is the code that ran. Without the rule, an overnight edit or a resumed run with other settings could mix
   silently into the results.
 - **Cost.** No commit is possible between the first run and the last reference, and a code edit stops the
