@@ -1,0 +1,10 @@
+# Shared search space for ALL search methods (LLM agents, Random, TPE).
+# Discrete grid: 2 x 2 x 3 x 3 x 3 = 108 configurations.
+# Kept deliberately light for a 12-16 GB consumer GPU (RTX 5070 / 5070 Ti).
+version_note: "v1 (2026-12-18): n/s only, imgsz <= 640, AdamW fixed"
+dimensions:
+  model: [yolov8n-seg, yolov8s-seg]
+  imgsz: [512, 640]
+  epochs: [10, 20, 30]
+  lr0: [0.0003, 0.001, 0.003]
+  augmentation_profile: [light, default, heavy]

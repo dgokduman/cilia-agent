@@ -1,0 +1,38 @@
+# Ultralytics augmentation arguments per profile. Fixed before experiments (pre-registered).
+# Microscopy frames are grayscale -> hue/saturation jitter disabled in every profile.
+light:
+  hsv_h: 0.0
+  hsv_s: 0.0
+  hsv_v: 0.2
+  degrees: 0.0
+  translate: 0.05
+  scale: 0.2
+  fliplr: 0.5
+  flipud: 0.0
+  mosaic: 0.0
+  mixup: 0.0
+  copy_paste: 0.0
+default:   # Ultralytics defaults (except hsv_h/hsv_s for grayscale)
+  hsv_h: 0.0
+  hsv_s: 0.0
+  hsv_v: 0.4
+  degrees: 0.0
+  translate: 0.1
+  scale: 0.5
+  fliplr: 0.5
+  flipud: 0.0
+  mosaic: 1.0
+  mixup: 0.0
+  copy_paste: 0.0
+heavy:
+  hsv_h: 0.0
+  hsv_s: 0.0
+  hsv_v: 0.5
+  degrees: 15.0
+  translate: 0.2
+  scale: 0.7
+  fliplr: 0.5
+  flipud: 0.5
+  mosaic: 1.0
+  mixup: 0.1
+  copy_paste: 0.3

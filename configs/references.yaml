@@ -1,0 +1,15 @@
+# Fixed reference configurations (no search). Retrained with 3 seeds each; reported separately from the
+# search budget.
+# Both references get every key of fixed_train_args.yaml (warmup_bias_lr 0.0, overlap_mask false, max_det 1000,
+# cache disk, batch, workers, ...); 'overrides' replace only the keys they name (ref_defaults: the optimizer).
+# optimizer=auto sets warmup_bias_lr to 0 by itself, so all trials warm up the same way.
+seeds: [0, 1, 2]
+ref_defaults:
+  description: "Ultralytics defaults for YOLOv8s-seg (optimizer=auto -> effectively AdamW lr=0.002, momentum 0.9)"
+  config: {model: yolov8s-seg, imgsz: 640, epochs: 50, lr0: 0.01, augmentation_profile: default}
+  overrides: {optimizer: auto}
+ref_manual:
+  description: "Previous study's manual configuration [1]: YOLOv8s-seg, AdamW, 640 px, moderate augmentation. Approximate reconstruction unless the original args.yaml is found."
+  config: {model: yolov8s-seg, imgsz: 640, epochs: 50, lr0: 0.001, augmentation_profile: light}
+  overrides: {}
+  approximate_reconstruction: true

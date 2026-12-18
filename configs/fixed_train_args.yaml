@@ -1,0 +1,27 @@
+# Training arguments identical for every search method and trial.
+# optimizer is fixed because optimizer='auto' silently ignores lr0/momentum (Ultralytics trainer.py).
+optimizer: AdamW
+# The Ultralytics default warmup_bias_lr=0.1 is reset to 0 only by optimizer=auto (engine/trainer.py). With an
+# explicit optimizer the bias LR then warms up from 0.1, which destroys the pretrained mask head (coco8-seg,
+# yolov8n-seg, MPS: mask mAP50-95 0.002 vs 0.336). 0.0 also gives every trial the same warm-up as ref_defaults.
+# The trainer refuses an explicit optimizer with warmup_bias_lr != 0.
+warmup_bias_lr: 0.0
+pretrained: true          # COCO-pretrained yolov8*-seg.pt; best_99.pt from [1] is NEVER used
+patience: 0               # early stopping disabled -> predictable cost
+deterministic: true
+cache: disk               # deterministic; .npy cache lives next to the data (outside git)
+# overlap_mask=True (the default) makes in-training validation on MPS ~82 s/epoch vs ~12 s of training
+# (SegmentationValidator.preprocess_targets slot/argmax branch); false gives ~2.6 s with the same accuracy.
+# Masks of one class do not need overlap merging. Also used by the re-validation and the test evaluation.
+overlap_mask: false
+# Ultralytics validates with max_det=300 by default, which caps recall on images with more objects (BBBC038v1
+# has up to 375 nuclei per image). Harmless for cilia. Read by trainers/validate.py for re-validation and test.
+max_det: 1000
+workers: 4                # Mac (main machine); in-training validation uses 2 x workers. Use 2 if a loader stalls
+batch: 16                 # also the batch of the re-validation and the test evaluation; keep prompts.FIXED_BATCH
+amp: true                 # Ultralytics turns AMP off on MPS (check_amp); the effective value is recorded
+plots: false
+val: true
+verbose: false
+# close_mosaic is set per trial as max(1, epochs // 4) by the trainer
+# time= is NOT used (it re-plans the LR schedule); the budget is enforced by our own callback
