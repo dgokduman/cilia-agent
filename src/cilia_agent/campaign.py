@@ -559,7 +559,8 @@ def campaign_fingerprint(cfg: CampaignConfig, space: SearchSpace, trainer: Train
         "llm": cfg.llm.model_dump(),  # incl. model, digest, decoding options and task_description
         "pilot_costs": sha256_file(PILOT_COSTS) if PILOT_COSTS.exists() else None,  # the agents' cost model
         "tpe": cfg.tpe.model_dump(),
-        "git_sha": git_state(ROOT)["git_sha"],
+        # the code itself, not the commit: committing paper/docs edits during an overnight campaign must not
+        # block the later runs (references, resumes); the git sha is recorded per manifest for information
         "code_sha256": code_fingerprint(),
     }
 
@@ -608,6 +609,7 @@ def check_campaign(
                 "campaign_id": campaign_id,
                 "created_at": _now(),
                 "dev_campaign": is_dev_campaign(campaign_id, cfg),
+                "git_sha_at_creation": git["git_sha"],  # information only (see campaign_fingerprint)
                 "git_dirty_at_creation": git["git_dirty"],  # information only (dev campaigns may be dirty)
                 "fingerprint": fingerprint,
                 "fingerprint_sha256": canonical_sha256(fingerprint),
