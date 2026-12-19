@@ -48,7 +48,9 @@ class TrialConfig(BaseModel):
         return hashlib.sha256(canon.encode()).hexdigest()[:12]
 
     def short(self) -> str:
-        size = self.model.replace("yolov8", "").replace("-seg", "")
+        # yolov8n-seg -> "n" (the v1 labels, unchanged); other families keep their generation: yolo11s-seg -> "11s"
+        name = self.model.replace("-seg", "")
+        size = name[len("yolov8") :] if name.startswith("yolov8") else name.replace("yolo", "")
         return f"{size}/{self.imgsz}/{self.epochs}ep/lr{self.lr0:g}/{self.augmentation_profile}"
 
 
@@ -98,6 +100,8 @@ class EpochPoint(BaseModel):
     val_mask_map50: float | None = None
     train_seg_loss: float | None = None
     val_seg_loss: float | None = None
+    val_mask_precision: float | None = None  # recorded since the exploratory extension (older curves: None)
+    val_mask_recall: float | None = None
 
 
 class TrainResult(BaseModel):

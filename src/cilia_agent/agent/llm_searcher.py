@@ -34,6 +34,8 @@ from .llm_client import ChatClient, LLMError, LLMResponse
 from .memory import LessonMemory
 from .prompts import (
     clean_task_description,
+    curve_nudge_message,
+    diagnostics_section,
     reflection_message,
     repair_message,
     state_message,
@@ -63,9 +65,14 @@ class LLMSearcher:
         memory_max_lessons: int = 8,
         lesson_max_chars: int = 280,
         task_description: str | None = None,
+        diagnostics_in_state: bool = False,
+        require_curve_before_run: bool = False,
     ):
         """``task_description``: the dataset/task sentence of the system prompt (campaign.yaml
-        ``llm.task_description``); None -> the default cilia text (prompts.DEFAULT_TASK_DESCRIPTION)."""
+        ``llm.task_description``); None -> the default cilia text (prompts.DEFAULT_TASK_DESCRIPTION).
+        ``diagnostics_in_state`` / ``require_curve_before_run``: the exploratory extension (both False = the v1
+        agent): a numeric DIAGNOSTICS section in the state message, and one nudge per decision to call
+        get_trial_curve before run_trial (accepted anyway if the model insists; never a repair)."""
         self.space = space
         self.client = client
         self.reflection = reflection
@@ -79,6 +86,9 @@ class LLMSearcher:
         self.memory = LessonMemory(memory_max_lessons, lesson_max_chars) if reflection else None
         self.transcript: list[dict[str, Any]] = []
         self.task_description = clean_task_description(task_description)
+        self.diagnostics_in_state = bool(diagnostics_in_state)
+        self.require_curve_before_run = bool(require_curve_before_run)
+        self.n_curve_nudges = 0  # decisions in which run_trial came before any get_trial_curve call
         self._system = system_prompt(
             space, reflection=reflection, max_turns=max_turns, task_description=self.task_description
         )
@@ -130,11 +140,14 @@ class LLMSearcher:
             rejection_errors=self._runner_errors,
             turns_left=self.max_turns,
             costs=cost_overview(self.space, history, budget, self.cost_model),
+            diagnostics=diagnostics_section(history) if self.diagnostics_in_state else None,
         )
         messages = [{"role": "system", "content": self._system}, {"role": "user", "content": state}]
         usage = LLMUsage()
         rejected: list[dict[str, Any]] = []
         repairs = 0
+        # the nudge applies only when there is a finished trial whose curve could be read
+        curve_pending = self.require_curve_before_run and any(r.result.curve for r in history)
 
         for turn in range(self.max_turns):
             turns_left = self.max_turns - turn - 1  # calls still allowed after this one
@@ -161,6 +174,11 @@ class LLMSearcher:
                 self._runner_errors = []
                 self.last_stop_usage = usage
                 return None
+            if action.name == "run_trial" and curve_pending and turns_left >= 2:
+                curve_pending = False  # once per decision; the next run_trial is accepted as it is
+                self.n_curve_nudges += 1
+                messages.append({"role": "user", "content": curve_nudge_message(history, turns_left)})
+                continue
             if action.name == "run_trial":
                 self._runner_errors = []
                 assert action.config is not None  # guaranteed by parse_action
@@ -172,7 +190,8 @@ class LLMSearcher:
                 result = check_config(action.raw_config, self.space, history, budget, self.cost_model)
             else:  # get_trial_curve
                 assert action.trial_id is not None
-                result = get_trial_curve(action.trial_id, history)
+                curve_pending = False
+                result = get_trial_curve(action.trial_id, history, extended=self.diagnostics_in_state)
             messages.append({"role": "user", "content": tool_result_message(action.name, result, turns_left)})
 
         raise ProposalFailed("max_turns", rejected, usage)

@@ -96,8 +96,48 @@ def cost_overview(
     return reserve, rows
 
 
-def get_trial_curve(trial_id: str, history: Sequence[TrialRecord]) -> dict[str, Any]:
-    """Per-epoch validation curve of one finished trial of this search (at most 30 points)."""
+IMPROVING_THRESHOLD = (
+    0.005  # mAP50-95 gain over the last third of the epochs that counts as "still improving"
+)
+
+
+def curve_diagnosis(record: TrialRecord) -> dict[str, Any] | None:
+    """Numeric summary of one trial's validation curve (exploratory extension), or None without a curve.
+    ``last_third_gain`` = val mask mAP50-95 at the last finished epoch minus the value at two thirds of the
+    finished epochs; ``val_loss_rise`` = last val seg loss minus its minimum (a positive value with a best
+    epoch well before the end hints at overfitting)."""
+    pts = [p for p in record.result.curve if p.val_mask_map50_95 is not None]
+    if not pts:
+        return None
+    best = max(pts, key=lambda p: (p.val_mask_map50_95 or 0.0, -p.epoch))
+    ref = pts[max(0, round(len(pts) * 2 / 3) - 1)]
+    gain = (pts[-1].val_mask_map50_95 or 0.0) - (ref.val_mask_map50_95 or 0.0)
+    losses = [p.val_seg_loss for p in pts if p.val_seg_loss is not None]
+    return {
+        "trial_id": llm_trial_id(record),
+        "config": record.config.short(),
+        "status": record.result.status.value,
+        "epochs_requested": record.config.epochs,
+        "epochs_completed": record.result.epochs_completed,
+        "best_epoch": best.epoch,
+        "best_val_mask_map50_95": _r(best.val_mask_map50_95),
+        "val_mask_map50_at_best": _r(best.val_mask_map50),
+        "val_mask_precision_at_best": _r(best.val_mask_precision),
+        "val_mask_recall_at_best": _r(best.val_mask_recall),
+        "last_third_gain": _r(gain),
+        "still_improving": bool(len(pts) >= 3 and gain > IMPROVING_THRESHOLD),
+        "val_seg_loss_first_last_min": [_r(losses[0], 3), _r(losses[-1], 3), _r(min(losses), 3)]
+        if losses
+        else None,
+        "val_loss_rise": _r(losses[-1] - min(losses), 3) if losses else None,
+    }
+
+
+def get_trial_curve(
+    trial_id: str, history: Sequence[TrialRecord], *, extended: bool = False
+) -> dict[str, Any]:
+    """Per-epoch validation curve of one finished trial of this search (at most 30 points). ``extended``
+    (exploratory extension) adds mask precision/recall per point and the ``curve_diagnosis`` summary."""
     record = find_trial(trial_id, history)
     if record is None:
         raise KeyError(f"unknown trial id {trial_id!r}")  # parse_action rejects unknown ids before this
@@ -114,6 +154,14 @@ def get_trial_curve(trial_id: str, history: Sequence[TrialRecord]) -> dict[str, 
             "train_seg_loss": _r(p.train_seg_loss),
             "val_seg_loss": _r(p.val_seg_loss),
         }
+        | (
+            {"val_mask_precision": _r(p.val_mask_precision), "val_mask_recall": _r(p.val_mask_recall)}
+            if extended
+            else {}
+        )
         for p in curve
     ]
-    return {"trial_id": llm_trial_id(record), "points": points}
+    out: dict[str, Any] = {"trial_id": llm_trial_id(record), "points": points}
+    if extended:
+        out["diagnosis"] = curve_diagnosis(record)
+    return out

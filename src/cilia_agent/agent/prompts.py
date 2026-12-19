@@ -23,7 +23,7 @@ from typing import Any
 
 from ..core.space import SearchSpace
 from ..core.types import BudgetSnapshot, TrialRecord
-from .tools import CostRow, llm_trial_id
+from .tools import CostRow, curve_diagnosis, llm_trial_id
 
 TOOL_RESULT_PREFIX = "TOOL_RESULT"
 REFLECTION_PREFIX = "REFLECTION"
@@ -254,6 +254,7 @@ def state_message(
     rejection_errors: Sequence[str],
     turns_left: int,
     costs: tuple[float, Sequence[CostRow]] | None = None,
+    diagnostics: str | None = None,
 ) -> str:
     """First user message of a decision. ``lessons`` is None for the no-reflection variant; ``costs`` is
     ``tools.cost_overview(...)`` (the searcher always passes it; omitted -> no COST ESTIMATES section)."""
@@ -266,6 +267,8 @@ def state_message(
         + "\n"
         + best_line(history),
     ]
+    if diagnostics:
+        parts.append(diagnostics)
     if lessons is not None:
         parts.append(lessons_section(lessons))
     if rejection_errors:
@@ -275,6 +278,50 @@ def state_message(
         )
     parts.append(_turns_text(turns_left) + " Reply with one JSON object.")
     return "\n\n".join(parts)
+
+
+def _diagnosis_line(d: dict[str, Any], tag: str) -> str:
+    pr = ""
+    if d["val_mask_precision_at_best"] is not None and d["val_mask_recall_at_best"] is not None:
+        pr = f", mask P {_f(d['val_mask_precision_at_best'], 3)} R {_f(d['val_mask_recall_at_best'], 3)}"
+    loss = d["val_seg_loss_first_last_min"]
+    loss_text = f"; val seg loss {loss[0]} -> {loss[1]} (min {loss[2]})" if loss else ""
+    return (
+        f"- {d['trial_id']} ({tag}, {d['config']}, {d['status']}): {d['epochs_completed']}/"
+        f"{d['epochs_requested']} epochs; best val mAP50-95 {_f(d['best_val_mask_map50_95'])} (mAP50 "
+        f"{_f(d['val_mask_map50_at_best'])}{pr}) at epoch {d['best_epoch']}; gain over the last third of "
+        f"the epochs {d['last_third_gain']:+.4f} -> still improving at the end: "
+        f"{'yes' if d['still_improving'] else 'no'}{loss_text}"
+    )
+
+
+def diagnostics_section(history: Sequence[TrialRecord]) -> str | None:
+    """Exploratory extension: numeric curve diagnosis of the latest and the best scored trial."""
+    scored = [r for r in history if r.scored and r.result.curve]
+    if not scored:
+        return None
+    latest = scored[-1]
+    best = max(scored, key=lambda r: (r.result.val_mask_map50_95 or 0.0, -r.trial_index))
+    entries = [(latest, "latest, best so far" if latest is best else "latest")]
+    if best is not latest:
+        entries.append((best, "best so far"))
+    lines = [_diagnosis_line(d, tag) for r, tag in entries if (d := curve_diagnosis(r)) is not None]
+    return (
+        "DIAGNOSTICS (computed from the validation curves; get_trial_curve gives every epoch)\n"
+        + "\n".join(lines)
+    )
+
+
+def curve_nudge_message(history: Sequence[TrialRecord], turns_left: int) -> str:
+    """Exploratory extension: asked once per decision when run_trial comes before any get_trial_curve."""
+    scored = [r for r in history if r.scored and r.result.curve]
+    best = max(scored, key=lambda r: (r.result.val_mask_map50_95 or 0.0, -r.trial_index)) if scored else None
+    hint = f' (for example "{llm_trial_id(best)}", the best so far)' if best is not None else ""
+    return (
+        "Before this run_trial, inspect at least one earlier learning curve with get_trial_curve"
+        f"{hint}: was it still improving at its last epoch, did the validation loss rise? Then send run_trial "
+        f"again (changed or unchanged). {_turns_text(turns_left)}"
+    )
 
 
 def tool_result_message(name: str, result: dict[str, Any], turns_left: int) -> str:

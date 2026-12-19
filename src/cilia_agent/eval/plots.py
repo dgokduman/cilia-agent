@@ -383,7 +383,7 @@ def _share(col: pd.Series, value: Any) -> float:
 
 def _value_label(dim: str, v: Any) -> str:
     if dim == "model":
-        return str(v).replace("yolov8", "v8").replace("-seg", "")
+        return str(v).replace("yolov8", "v8").replace("yolo11", "11").replace("-seg", "")
     return f"{v:g}" if isinstance(v, float) else str(v)
 
 

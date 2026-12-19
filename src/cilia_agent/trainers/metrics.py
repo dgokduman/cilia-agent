@@ -21,6 +21,8 @@ from typing import Any
 MASK_MAP50_95 = "metrics/mAP50-95(M)"
 MASK_MAP50 = "metrics/mAP50(M)"
 BOX_MAP50_95 = "metrics/mAP50-95(B)"
+MASK_PRECISION = "metrics/precision(M)"
+MASK_RECALL = "metrics/recall(M)"
 VAL_SEG_LOSS = "val/seg_loss"
 SEG_LOSS = "seg_loss"
 
@@ -43,6 +45,8 @@ def epoch_metrics(metrics: Mapping[str, Any] | None) -> dict[str, float | None]:
         "val_mask_map50_95": finite_or_none(metrics.get(MASK_MAP50_95)),
         "val_mask_map50": finite_or_none(metrics.get(MASK_MAP50)),
         "val_seg_loss": finite_or_none(metrics.get(VAL_SEG_LOSS)),
+        "val_mask_precision": finite_or_none(metrics.get(MASK_PRECISION)),
+        "val_mask_recall": finite_or_none(metrics.get(MASK_RECALL)),
     }
 
 

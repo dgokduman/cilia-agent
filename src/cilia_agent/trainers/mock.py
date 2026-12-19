@@ -36,10 +36,20 @@ DEFAULT_SECONDS_PER_EPOCH: dict[tuple[str, int], float] = {
     ("yolov8n-seg", 640): 8.0,
     ("yolov8s-seg", 512): 11.0,
     ("yolov8s-seg", 640): 16.0,
+    # exploratory extension (search space v2): invented like the rest, only so mock dry runs work
+    ("yolov8m-seg", 512): 22.0,
+    ("yolov8m-seg", 640): 32.0,
+    ("yolo11n-seg", 512): 6.0,
+    ("yolo11n-seg", 640): 8.5,
+    ("yolo11s-seg", 512): 11.5,
+    ("yolo11s-seg", 640): 16.5,
+    ("yolo11m-seg", 512): 23.0,
+    ("yolo11m-seg", 640): 33.0,
 }
 
 # --- synthetic response surface (val mask mAP50-95); all constants are invented, see module docstring ---
 _PEAK = {"yolov8n-seg": 0.30, "yolov8s-seg": 0.36}  # asymptote at 512 px: the larger model is better
+_PEAK.update({"yolov8m-seg": 0.37, "yolo11n-seg": 0.31, "yolo11s-seg": 0.365, "yolo11m-seg": 0.375})
 _EPOCH_TAU = 9.0  # diminishing returns: 1 - exp(-epochs / tau)
 _IMGSZ_GAIN_PER_PX = 1e-4  # 640 px is slightly better than 512 px (+0.0128)
 _LR_OPT = 1e-3  # optimum learning rate; penalty is quadratic in log10 distance

@@ -418,8 +418,17 @@ def test_metric_extraction() -> None:
         "metrics/mAP50-95(B)": 0.5,
         "val/seg_loss": 1.2,
     }
-    assert epoch_metrics(m) == {"val_mask_map50_95": 0.41, "val_mask_map50": 0.7, "val_seg_loss": 1.2}
-    assert epoch_metrics(None) == {"val_mask_map50_95": None, "val_mask_map50": None, "val_seg_loss": None}
+    assert epoch_metrics(m) == {
+        "val_mask_map50_95": 0.41,
+        "val_mask_map50": 0.7,
+        "val_seg_loss": 1.2,
+        "val_mask_precision": None,
+        "val_mask_recall": None,
+    }
+    assert (
+        epoch_metrics({**m, "metrics/precision(M)": 0.8, "metrics/recall(M)": 0.6})["val_mask_recall"] == 0.6
+    )
+    assert set(epoch_metrics(None).values()) == {None}
     assert epoch_metrics({"metrics/mAP50-95(M)": float("nan")})["val_mask_map50_95"] is None
     assert loss_value({"seg_loss": 2.0}) == 2.0 and loss_value({"train/seg_loss": 3.0}) == 3.0
     assert loss_value({"box_loss": 1.0}) is None and loss_value(None) is None

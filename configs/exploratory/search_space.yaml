@@ -1,0 +1,10 @@
+# Exploratory extension (overnight_exploratory_v1), NOT the pre-registered v1 space (configs/search_space.yaml).
+# Wider model families/sizes, longer schedules and the earlier study's lr0 0.01 as a candidate. 768 px was not
+# piloted (time: one more pilot row per model) and is left out; see results/exploratory_v1/README.md.
+version_note: "exploratory v2 (2026-12-19): v8/11 n/s/m, epochs to 100, lr0 to 0.01, imgsz <= 640"
+dimensions:
+  model: [yolov8n-seg, yolov8s-seg, yolov8m-seg, yolo11n-seg, yolo11s-seg, yolo11m-seg]
+  imgsz: [512, 640]
+  epochs: [10, 20, 30, 50, 75, 100]
+  lr0: [0.0003, 0.001, 0.003, 0.01]
+  augmentation_profile: [light, default, heavy]

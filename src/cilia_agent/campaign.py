@@ -73,7 +73,21 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "configs"
 CAMPAIGNS_DIR = ROOT / "campaigns"
 RESULTS_DIR = ROOT / "results"
-PILOT_COSTS = RESULTS_DIR / "pilot_costs.json"
+
+
+def _path_from_env(var: str, default: Path) -> Path:
+    """``$var`` (relative paths are relative to the repo root) or ``default`` when it is unset or empty."""
+    value = os.environ.get(var, "").strip()
+    if not value:
+        return default
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else ROOT / path
+
+
+# The agents' cost model. CILIA_PILOT_COSTS selects another pilot file for a separate campaign with another
+# search space (e.g. results/exploratory_v1/pilot_costs.json); unset = the v1 file. The file's sha256 is in
+# the campaign fingerprint, so resuming a campaign with the wrong pilot file is refused.
+PILOT_COSTS = _path_from_env("CILIA_PILOT_COSTS", RESULTS_DIR / "pilot_costs.json")
 SPACE_FILE = CONFIG_DIR / "search_space.yaml"
 CONFIG_FILES = (
     "campaign.yaml",
@@ -133,6 +147,11 @@ class LLMSettings(BaseModel):
     # the dataset/task sentence of the agent's system prompt (agent/prompts.py); part of the LLM settings and
     # therefore of the campaign fingerprint
     task_description: str = Field(min_length=1)
+    # exploratory extension (both off by default = the v1 agent): show a numeric curve diagnosis of the
+    # latest and best trials in every state message, and ask once per decision for a get_trial_curve call
+    # before a run_trial is accepted (the nudge does not count as a repair and never fails a decision)
+    diagnostics_in_state: bool = False
+    require_curve_before_run: bool = False
 
     @field_validator("task_description")
     @classmethod
@@ -306,6 +325,8 @@ def build_searcher(
             memory_max_lessons=cfg.llm.memory_max_lessons,
             lesson_max_chars=cfg.llm.lesson_max_chars,
             task_description=cfg.llm.task_description,
+            diagnostics_in_state=cfg.llm.diagnostics_in_state,
+            require_curve_before_run=cfg.llm.require_curve_before_run,
         )
     raise ValueError(f"unknown search method {method!r}; choose one of {list(SEARCH_METHODS)}")
 
