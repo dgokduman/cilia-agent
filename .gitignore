@@ -65,3 +65,7 @@ paper/*.synctex.gz
 paper/**/*.aux
 paper/**/*.log
 paper/*.toc
+
+# --- per-image visualisation outputs (contain image stems): keep in ~/cilia_private ---
+metrics_per_image.csv
+**/panels/
