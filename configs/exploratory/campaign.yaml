@@ -15,7 +15,7 @@ campaign_id: exploratory_v1
 dataset_id: cilia_v1
 methods: [llm_reflection, tpe]              # exploratory: the agent and the strongest v1 baseline
 repeats: 1
-budget_gpu_seconds: 9000        # 150 GPU-minutes per search (overnight window), equal for both methods
+budget_gpu_seconds: 10800       # 180 GPU-minutes per search (overnight window), equal for both methods
 min_trial_seconds: 130          # pilot: cheapest config n/512/10ep ~116 s + soft-stop reserve
 hard_kill_margin_seconds: 60
 seed_base: 1000                 # trial seed = seed_base*(repeat+1) + trial_index ; sampler seed = seed_base*(repeat+1)
