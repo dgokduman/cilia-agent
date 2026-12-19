@@ -1,0 +1,192 @@
+{
+  "overhead_seconds": 6.803,
+  "seconds_per_epoch": {
+    "yolov8n-seg@512": 13.811,
+    "yolov8n-seg@640": 14.543,
+    "yolov8s-seg@512": 18.435,
+    "yolov8s-seg@640": 28.12,
+    "yolov8m-seg@512": 36.424,
+    "yolov8m-seg@640": 55.584,
+    "yolo11n-seg@512": 10.998,
+    "yolo11n-seg@640": 14.88,
+    "yolo11s-seg@512": 18.692,
+    "yolo11s-seg@640": 27.454,
+    "yolo11m-seg@512": 45.86,
+    "yolo11m-seg@640": 78.908
+  },
+  "suggested_min_trial_seconds": 117,
+  "pilot_epochs": 2,
+  "augmentation_profile": "default",
+  "trainer_kind": "ultralytics",
+  "device": "mps",
+  "dataset_id": "cilia_v1",
+  "data_sha256": "3201659f159bd12f1102eb97565885b08f8035443dc7487b0c94ecd8a2f92396",
+  "gpu_name": null,
+  "packages": {
+    "torch": "2.16.0",
+    "torchvision": "0.29.2",
+    "ultralytics": "8.4.239",
+    "optuna": "5.1.0",
+    "pydantic": "2.14.4",
+    "httpx": "0.29.0"
+  },
+  "created_at": "2026-12-19T20:04:00+00:00",
+  "measurements": [
+    {
+      "key": "yolov8n-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 35.479,
+      "epoch_end_seconds": [
+        18.212,
+        32.023
+      ],
+      "seconds_per_epoch": 13.811,
+      "overhead_seconds": 7.857,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolov8n-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 34.971,
+      "epoch_end_seconds": [
+        17.763,
+        32.306
+      ],
+      "seconds_per_epoch": 14.543,
+      "overhead_seconds": 5.885,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolov8s-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 42.152,
+      "epoch_end_seconds": [
+        20.629,
+        39.064
+      ],
+      "seconds_per_epoch": 18.435,
+      "overhead_seconds": 5.282,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolov8s-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 61.97,
+      "epoch_end_seconds": [
+        29.859,
+        57.979
+      ],
+      "seconds_per_epoch": 28.12,
+      "overhead_seconds": 5.73,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolov8m-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 80.128,
+      "epoch_end_seconds": [
+        39.592,
+        76.016
+      ],
+      "seconds_per_epoch": 36.424,
+      "overhead_seconds": 7.28,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolov8m-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 120.492,
+      "epoch_end_seconds": [
+        59.952,
+        115.536
+      ],
+      "seconds_per_epoch": 55.584,
+      "overhead_seconds": 9.324,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11n-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 28.844,
+      "epoch_end_seconds": [
+        15.434,
+        26.432
+      ],
+      "seconds_per_epoch": 10.998,
+      "overhead_seconds": 6.848,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11n-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 37.27,
+      "epoch_end_seconds": [
+        19.667,
+        34.547
+      ],
+      "seconds_per_epoch": 14.88,
+      "overhead_seconds": 7.51,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11s-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 43.806,
+      "epoch_end_seconds": [
+        21.754,
+        40.446
+      ],
+      "seconds_per_epoch": 18.692,
+      "overhead_seconds": 6.422,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11s-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 61.995,
+      "epoch_end_seconds": [
+        30.546,
+        58.0
+      ],
+      "seconds_per_epoch": 27.454,
+      "overhead_seconds": 7.087,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11m-seg@512",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 97.817,
+      "epoch_end_seconds": [
+        47.465,
+        93.325
+      ],
+      "seconds_per_epoch": 45.86,
+      "overhead_seconds": 6.097,
+      "effective_batch": 16
+    },
+    {
+      "key": "yolo11m-seg@640",
+      "status": "completed",
+      "epochs_completed": 2,
+      "gpu_seconds": 164.128,
+      "epoch_end_seconds": [
+        78.357,
+        157.265
+      ],
+      "seconds_per_epoch": 78.908,
+      "overhead_seconds": 6.312,
+      "effective_batch": 16
+    }
+  ]
+}
