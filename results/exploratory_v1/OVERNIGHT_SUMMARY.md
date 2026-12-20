@@ -82,7 +82,7 @@ cilia görüntüsünü, paneli, contact sheet'i veya galeriyi açmadı; yalnız 
   yaklaşık 340 kelime ve bir tablo; `main.tex`'e eklenmedi; ana sonucu değiştirmiyor; tek başına IEEEtran + `main.tex`
   preamble'ıyla hatasız ve overfull box'sız derleniyor).
 - [x] **Hoca demosu (public BBBC038, gerçek agent ve gerçek kısa eğitim, sentetik değil).** Tekrar çalıştırılabilir akış:
-  `scripts/demo_bbbc038.sh` (commit `df7d7cc`). Son koşu `campaigns/viva_20261220-034510/` (klasör adındaki saat UTC,
+  `scripts/demo_bbbc038.sh` (commit `5383551`). Son koşu `campaigns/viva_20261220-034510/` (klasör adındaki saat UTC,
   yerelde 06:45), galeri `~/cilia_private/visualizations/bbbc038_demo/index.html`. Demo tamamlandı: 4 deneme, 222.1 GPU-s,
   15 LLM çağrısı, 0 repair, seçilen `llm_reflection-r0-t01` (BBBC038 val mask mAP50-95 0.3494). Görsel özet 10 görüntüde:
   pixel IoU 0.736 ve Dice 0.808 (görüntü ortalaması), P@.5 0.599 ve R@.5 0.812 (mikro; görüntü ortalaması P 0.740,
@@ -344,9 +344,9 @@ Kaynak: `results/exploratory_v1/visual_error_analysis/exploratory_val_summary.js
   en iyi epoch 44. Seçilmedi. Neden: TPE maliyet modeli kullanmıyor.
 - **LLM erken durdu** ve 138.0 GPU-s'yi (bütçenin %1.3'ü) kullanmadı. Nedeni maliyet tablosunu yanlış okuması (6.5).
 - **Pilot olayları:** pilot tamamen pilde koştu (protokol bundan söz etmiyor). Pilot (22:47:22),
-  `EXPLORATORY_PROTOCOL.md`'nin commit'inden (5a1ce98, 22:51:45) yaklaşık 4 dk, genişletilmiş alanı, YOLO11 desteğini
-  ve görev cümlesini ekleyen f5e50f8 commit'inden (22:48:49) ~1.5 dk önce başladı: pilot commit'lenmemiş ağaçla koştu
-  ve o anki ağaç kaydedilmedi. Bütçe de 5a1ce98'de 9000'den 10800'e çıkarıldı. v1 pilotuyla ortak 4 hücre
+  `EXPLORATORY_PROTOCOL.md`'nin commit'inden (e778ddf, 22:51:45) yaklaşık 4 dk, genişletilmiş alanı, YOLO11 desteğini
+  ve görev cümlesini ekleyen b707476 commit'inden (22:48:49) ~1.5 dk önce başladı: pilot commit'lenmemiş ağaçla koştu
+  ve o anki ağaç kaydedilmedi. Bütçe de e778ddf'de 9000'den 10800'e çıkarıldı. v1 pilotuyla ortak 4 hücre
   görselleştirme işi A başlamadan (22:54:21) önce bitti, ama 22:49:59'da başlayan teşhis CPU re-validation'ı
   (`val_selected`, 2 thread; Bölüm 3) ile çakıştı, yani temiz bir karşılaştırma değiller. Sonraki hücreler A ve bu
   işle çakıştı; 11m@640 tahmininin yaklaşık %12 yüksek çıkması (78.9'a karşı 70.0-70.4 s/epoch; Bölüm 5.5 ile aynı)
@@ -382,17 +382,17 @@ Kaynak: `results/exploratory_v1/visual_error_analysis/exploratory_val_summary.js
   kabuğunu sonlandırmasından geliyor. "deadline reached" mesajı basılmadı.
 - **Protokolde yazmayan sapma:** agent'ın görev cümlesi "for a YOLOv8 instance segmentation model" ifadesinden "for an
   instance segmentation model (Ultralytics YOLOv8 or YOLO11, sizes n, s and m)" ifadesine değişti. Değişiklik koşudan
-  önce config'e commit'lenmişti (f5e50f8), ama `EXPLORATORY_PROTOCOL.md` "LLM ayarları main_v1 ile aynı" diyor ve bu
+  önce config'e commit'lenmişti (b707476), ama `EXPLORATORY_PROTOCOL.md` "LLM ayarları main_v1 ile aynı" diyor ve bu
   değişikliği listelemiyor.
 - **Kayıt (bookkeeping) sorunları:** (1) İki manifestin `config_sha256` alanı fiilen kullanılan exploratory dosyaları
   değil v1 dosyalarını (`configs/campaign.yaml`, `configs/search_space.yaml`) kaydediyor. Etkin değerler `space_version`,
-  bütçe ve LLM alanlarında doğru. (2) TPE manifestinde `env.git_sha` 02a6287/dirty (süreç başındaki eski görüntü),
-  `git` alanında ise 1d39847/clean. (3) `configs/exploratory/search_space.yaml` var olmayan
+  bütçe ve LLM alanlarında doğru. (2) TPE manifestinde `env.git_sha` 4d28284/dirty (süreç başındaki eski görüntü),
+  `git` alanında ise 95b5eb2/clean. (3) `configs/exploratory/search_space.yaml` var olmayan
   `results/exploratory_v1/README.md` dosyasını gösteriyor. (4) "still improving" sezgiseli 7 denemenin 6'sına "yes"
   dedi, en iyi epoch'u erken olanlar dahil.
 - **Kirli çalışma ağacı:** fingerprint `dev_campaign=true` (run id, config'deki campaign_id'den farklı), bu yüzden clean-tree
-  kontrolü atlandı ve `git_dirty_at_creation=true`. Yine de `code_sha256` (`568d34ea...`) hem 02a6287'de hem HEAD'de
-  `src/cilia_agent`'tan yeniden hesaplanan değere eşit, ve 02a6287..1d39847 arasında `src/` ile `configs/` değişmemiş.
+  kontrolü atlandı ve `git_dirty_at_creation=true`. Yine de `code_sha256` (`568d34ea...`) hem 4d28284'de hem HEAD'de
+  `src/cilia_agent`'tan yeniden hesaplanan değere eşit, ve 4d28284..95b5eb2 arasında `src/` ile `configs/` değişmemiş.
   Yani koşan paket kodu commit'lenmiş koddu. O anda ağaçta tam olarak neyin kirli olduğu artık bulunamıyor.
 
 ---
@@ -472,8 +472,8 @@ Kaynak: `results/exploratory_v1/visual_error_analysis/exploratory_val_summary.js
 - **main_v1 dokunulmadı.** `git diff results-v1 -- results/main_v1 configs/campaign.yaml configs/search_space.yaml
   configs/fixed_train_args.yaml configs/augmentation_profiles.yaml configs/references.yaml` boş. `results/sensitivity_clean_test`,
   `results/pilot_costs.json` ve `results/data_summary.json` da değişmemiş. `campaigns/main_v1` ve `results/main_v1`
-  altında `docs/EXPLORATORY_PROTOCOL.md`'den yeni hiçbir dosya yok. Etiketler: protocol-v1=cc54f09,
-  selections-frozen=693d75e, results-v1=f3bef68.
+  altında `docs/EXPLORATORY_PROTOCOL.md`'den yeni hiçbir dosya yok. Etiketler: protocol-v1=901f1ec,
+  selections-frozen=9f88fd9, results-v1=02248f6.
 - **`docs/PROTOCOL.md` yalnız sona ekleme ile değişti:** results-v1'den bu yana 1 satır eklendi, 0 satır silindi
   (12-19 01:39 tarihli deviation-log satırı, bu geceden önce). Dosya bu gece düzenlenmedi.
 - **Test dokunulmadı.** `scripts/visualize_predictions.py` (`check_split`) ve `scripts/diagnose_main_v1.py`
