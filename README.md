@@ -1,7 +1,5 @@
 # cilia-agent: an LLM agent for planning and evaluating cilia segmentation training
 
-DSAI 582 course project by Tarık Ziya Aykut and Doğukan Gökduman.
-
 A single LLM agent plans YOLOv8-seg training trials for cilia instance segmentation in microscopy video
 frames, under a fixed GPU-time budget of 2400 GPU-seconds per search. The model is local: `qwen3.5:9b-q4_K_M`,
 served by Ollama with fixed weights and thinking switched off. Before each trial the agent states a
