@@ -13,17 +13,19 @@ cd "$(dirname "$0")/.."
 CID="${CAMPAIGN_ID:-overnight_exploratory_v1}"
 CDIR="campaigns/$CID"
 OUT_PRIV="$HOME/cilia_private/visualizations"
-LOWPRI=(taskpolicy -c background nice -n 10 env OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 VECLIB_MAXIMUM_THREADS=4)
+LOWPRI=(nice -n 5 env OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 VECLIB_MAXIMUM_THREADS=4)  # GPU is free after the campaign
 
 .venv/bin/python scripts/exploratory_report.py --campaign-id "$CID"
 
 args=()
 while IFS=$'\t' read -r label path imgsz; do
   args+=(--weights "$label=$CDIR/$path" --imgsz-for "$label=$imgsz")
-done < <(.venv/bin/python -c '
+done < <(.venv/bin/python - <<'PY'
 import json
 for m, w in json.load(open("results/exploratory_v1/best_weights.json")).items():
-    print(f"exp_{m}\t{w[\"weights\"]}\t{w[\"imgsz\"]}")')
+    print("exp_" + m, w["weights"], w["imgsz"], sep="\t")
+PY
+)
 [[ ${#args[@]} -gt 0 ]] || { echo "no exploratory best weights found" >&2; exit 1; }
 
 # best main_v1 selections (by val) for context: llm_reflection r2 and tpe r2

@@ -1,0 +1,93 @@
+{
+  "llm_reflection": {
+    "n_trials": 7,
+    "n_scored": 7,
+    "gpu_seconds_charged": 10662.0,
+    "best_trial": "t04",
+    "best_config": {
+      "model": "yolo11m-seg",
+      "imgsz": 640,
+      "epochs": 50,
+      "lr0": 0.003,
+      "augmentation_profile": "default"
+    },
+    "best_val_mask_map50_95": 0.3425635676592461,
+    "best_val_mask_map50": 0.8028319448022957,
+    "stop_reason": "searcher_stop",
+    "agent": {
+      "decision_calls": 25,
+      "actions": {
+        "run_trial": 13,
+        "get_trial_curve": 6,
+        "check_config": 5,
+        "stop": 1
+      },
+      "curve_nudges": 6,
+      "reflection_calls": 7,
+      "rejected_or_failed_events": 1,
+      "mean_prediction_error": 0.0657,
+      "n_predictions_too_high": 6,
+      "lessons": [
+        "yolo11n-seg@512 with light aug is poor (~0.28 mAP). Need larger model or stronger aug.",
+        "Mosaic and larger model size (s vs n) did not break the plateau here; heavy augmentation risks overfitting on small datasets.",
+        "Heavy augmentation on small datasets (<200 images) risks overfitting (t01 vs t02). Prefer default augmentation with a larger model (s or m) and longer epochs for better generalization.",
+        "yolo11m-seg with default aug at 512px outperforms yolo11s-seg (t03 vs t01). Default augmentation is safer than heavy for small datasets; larger model capacity prevents overfitting.",
+        "yolo11m-seg with default augmentation at 640px outperforms 512px on thin cilia (t04 > t03). Prioritize resolution increase for fine structures before trying heavy augmentations.",
+        "For thin cilia on small datasets, prioritize higher resolution (640px) and larger model capacity (yolo11m-seg) with default augmentation over heavy augmentation or shorter runs.",
+        "For thin cilia on small datasets, prioritize higher resolution (640px) and larger model capacity (yolo11m-seg) with default augmentation over heavy augmentation or shorter runs."
+      ],
+      "hypotheses": [
+        "This trial will establish a baseline mAP50-95 for the smallest/fastest configuration using light augmentation.",
+        "Increasing model size from n to s and switching from light to default augmentation (adding mosaic) should break the early plateau seen in t00 and allow the model to reach a higher mAP (>0.35).",
+        "Switching from 'default' to 'heavy' augmentation on yolo11s-seg@512 will raise val mAP50-95 above t01's best of 0.3108 because the dataset is small and heavy augmentation (copy-paste, mixup) provides necessary noise for generalization.",
+        "Running yolo11m-seg for 75 epochs (matching t01's duration but with a larger model) should achieve a higher best mAP than t01 because the larger model capacity will generalize better, avoiding the late-stage degradation seen in t01.",
+        "Increasing resolution from 512 to 640px with yolo11m-seg and default augmentation should improve val mAP50-95 compared to t03 (0.3266) because thin cilia structures benefit from higher spatial resolution, reducing localization errors despite the larger model capacity.",
+        "Despite t04 plateauing slightly at epoch 50, the smaller yolo11n-seg model at 512px trained for 75 epochs may still achieve a val mAP50-95 >= 0.3429 because the extended training allows it to converge fully without overfitting, unlike the heavier models that showed earlier saturation.",
+        "Switching from n to s model size at 512px with default augmentation and 30 epochs will fit the budget while providing more capacity than yolo11n-seg, potentially yielding a higher mAP than t06."
+      ]
+    }
+  },
+  "tpe": {
+    "n_trials": 8,
+    "n_scored": 8,
+    "gpu_seconds_charged": 10759.5,
+    "best_trial": "t05",
+    "best_config": {
+      "model": "yolo11n-seg",
+      "imgsz": 640,
+      "epochs": 100,
+      "lr0": 0.001,
+      "augmentation_profile": "heavy"
+    },
+    "best_val_mask_map50_95": 0.36448435245457994,
+    "best_val_mask_map50": 0.8492619536125519,
+    "stop_reason": "budget_exhausted"
+  },
+  "_context_main_v1_val_mask_map50_95": {
+    "llm_no_reflection": {
+      "mean": 0.318,
+      "max": 0.3226
+    },
+    "llm_reflection": {
+      "mean": 0.3424,
+      "max": 0.3513
+    },
+    "random": {
+      "mean": 0.3279,
+      "max": 0.3494
+    },
+    "ref_defaults": {
+      "mean": 0.3265,
+      "max": 0.329
+    },
+    "ref_manual": {
+      "mean": 0.3279,
+      "max": 0.342
+    },
+    "tpe": {
+      "mean": 0.3393,
+      "max": 0.3456
+    }
+  },
+  "_note": "EXPLORATORY, validation only, 1 repeat, not pre-registered; the held-out test split was not used. Wider space and budget than main_v1, so these numbers are not comparable with the main_v1 table."
+}

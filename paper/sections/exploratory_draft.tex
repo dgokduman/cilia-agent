@@ -1,0 +1,59 @@
+% DRAFT, NOT \input in main.tex. Exploratory extension, NOT pre-registered.
+% Needs the main.tex preamble: \lr, \runtrial, \getcurve (\cd), booktabs, url, and T1 fontenc with
+% \renewcommand{\ttdefault}{lmtt} (without lmtt, \path/\texttt fail on this TeX Live: Courier metrics are not installed).
+% To include: add \input{sections/exploratory_draft} at the end of sections/results.tex (after Sec. V-E, Decision
+% Trace) and recheck the page count (main.pdf is 8 pages without it). Abstract and conclusion keep their conclusion,
+% but if this section is included, scope their learning-curve sentences to the main study (abstract: "In the main
+% study, the agents never inspected a learning curve"; conclusion: "never inspected a learning curve in the main
+% study"); otherwise they contradict the six \getcurve{} calls reported below.
+% Protocol: docs/EXPLORATORY_PROTOCOL.md (commit 5a1ce98, committed before the searches; the 2-epoch cost pilot
+% started about 4 min earlier, on an uncommitted tree). Numbers: results/exploratory_v1/summary.json, trials.csv;
+% agent tool use from campaigns/overnight_exploratory_v1/llm_reflection/r0/llm_transcript.jsonl; main-study
+% prediction errors recomputed from campaigns/main_v1/llm_reflection/r*/trials.jsonl (15/15 too high, pooled MAE
+% 0.066; Table IV's .070 is the mean over repeats). Validation only, one repeat; the held-out test split was not
+% used. Noise reference: run-to-run SD 0.014, SD of a difference of two single runs 0.020, noise threshold about
+% 0.04 (results/exploratory_v1/diagnostics/DIAGNOSIS.md, Sec. 6).
+% The any-time figure results/exploratory_v1/figures/anytime.png (git-tracked copy; results/exploratory_v1/anytime.png
+% is gitignored) is NOT yet in paper/figures; copy it there (as PDF) before turning the path below into a Fig.
+% reference.
+\subsection{Exploratory Extension (Not Pre-Registered)}\label{sec:exploratory}
+After the test evaluation, we ran one exploratory campaign under a protocol committed before the searches started
+(its 2-epoch cost pilot had begun four minutes earlier): a wider space (YOLOv8 and YOLO11, sizes n/s/m, 512 or
+640\,px, 10--100 epochs, lr0 from 0.0003 to 0.01, three augmentation profiles; 864 configurations), 180 GPU-min per
+search and one repeat of \lr{} and TPE. Each state prompt of the agent also carried a numeric learning-curve
+diagnosis, and from the second decision on, its first \runtrial{} in a decision was answered once with a request to
+inspect a curve. TPE had neither aid and, as in the main study, no cost table; \lr{} ran first, and the agent's task
+sentence was changed to name YOLO11 and the n/s/m sizes (not listed in the protocol). All scores are validation
+scores of the selected checkpoints; the test split was not used, and none of these runs enters
+Tables~\ref{tab:main}--\ref{tab:trace}. On validation, TPE's selection scored higher (Table~\ref{tab:exploratory}),
+by 0.022, within the roughly 0.04 that we treat as noise between two single runs (two SDs of their difference;
+run-to-run SD 0.014 on repeated main-study configurations). This is not a repeat of the main result: in the main
+study \lr{} led TPE on validation ($+0.003$) and trailed it only on test. In this single run, TPE passed the agent's
+final best after 39.5 of 180 GPU-min (any-time curve: \path{results/exploratory_v1/figures/anytime.png}). The agent
+called \getcurve{} six times, each time directly after the request, always on the trial the request named as its
+example, and never unprompted (in the main study, without the request, neither agent called it;
+Section~\ref{sec:diag}); six of its seven score predictions were too high (mean error $+0.066$, MAE $.066$, about
+the same as \lr{}'s MAE of $.070$ in the main study, Table~\ref{tab:diag}). The best score, .364, lies within noise
+of the best main-study selection on validation (.351), although the extension had 4.5 times the budget and eight
+times the space. With one repeat and no test evaluation, the extension adds no evidence that the agent outperforms
+TPE and leaves the negative conclusion of Section~\ref{sec:main} unchanged.
+
+\begin{table}[t]
+\caption{Exploratory extension, not pre-registered: best trial per search, with the number of trials and charged
+GPU-min of the whole search (validation only, one repeat, budget 180 GPU-min per search)}\label{tab:exploratory}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+& & \multicolumn{2}{c}{Val.\ mask} & & \\
+\cmidrule(lr){3-4}
+Method & Best configuration$^{a}$ & mAP50-95 & mAP50 & Trials & GPU-min \\
+\midrule
+\lr{} & 11m/640/50/0.003/default & .343 & .803 & 7 & 177.7 \\
+TPE & 11n/640/100/0.001/heavy & .364 & .849 & 8$^{b}$ & 179.3 \\
+\bottomrule
+\multicolumn{6}{@{}p{0.97\columnwidth}@{}}{\scriptsize $^{a}$Model/imgsz/epochs/lr0/augmentation; 11m, 11n:
+YOLO11m-seg, YOLO11n-seg. $^{b}$Incl.\ one trial cut by the budget at 67 of 100 epochs (not selected). Val.\ mask
+P/R at the best curve epoch: .931/.715 (\lr{}), .871/.742 (TPE).}
+\end{tabular}
+\end{table}

@@ -1,0 +1,14 @@
+{
+  "llm_reflection": {
+    "trial": "t04",
+    "weights": "llm_reflection/r0/trials/llm_reflection-r0-t04/train/weights/best.pt",
+    "sha256": "98164d4d7c62647abe2fe844631cac091a982a5267e5f3620ecb84194d2f01fa",
+    "imgsz": 640
+  },
+  "tpe": {
+    "trial": "t05",
+    "weights": "tpe/r0/trials/tpe-r0-t05/train/weights/best.pt",
+    "sha256": "fcf487c3f25c8f58255c7106b76f7e47291763ba803baca0701aa94b85377621",
+    "imgsz": 640
+  }
+}
