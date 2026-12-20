@@ -12,7 +12,7 @@ are historical records, from its report (0.36) or reported by Tarık and logged 
 `results/sensitivity_clean_test/main_v1/` (the sensitivity analysis of PROTOCOL Section 14, 120 frames from
 5 recordings). Scores are test mask mAP50-95 of the selected model unless stated otherwise.
 
-Line numbers refer to tag `protocol-v1` (commit `901f1ec`). The code did not change up to tag `results-v1`
+Line numbers refer to tag `protocol-v1` (commit `d3372ed`). The code did not change up to tag `results-v1`
 (`git diff --stat protocol-v1 results-v1 -- src configs scripts tests` is empty), so the line numbers stay
 valid. Paths in the code tour are relative to `src/cilia_agent/`. The literature answers in (f) name the
 key of each work in `paper/refs.bib`; a work marked "(not yet cited)" is not in `refs.bib`.
@@ -428,9 +428,9 @@ Keep answers short, and point to the file and line when it helps. If you do not 
     Deviations from protocol-v1 itself are in PROTOCOL Section 14: seven entries, six dated 2026-12-18 and
     one clarification dated 2026-12-19, and none of them changed any of the 18 runs.
     - The status line still read "DRAFT" when `protocol-v1` was tagged (an oversight; the tag is binding).
-    - Section 7 item 11 describes a fingerprint with the git sha; since commit `b5a462e`, before the tag,
+    - Section 7 item 11 describes a fingerprint with the git sha; since commit `bbbb541`, before the tag,
       the fingerprint pins `code_sha256` and the config, pilot and data hashes instead.
-    - Documentation and paper edits (commits `0bb82de` and `8be61aa`) were made during the campaign; the code
+    - Documentation and paper edits (commits `363cca2` and `b46250d`) were made during the campaign; the code
       hash did not change.
     - The near-duplicate check ran after the last reference and before the freeze.
     - Declared before any test evaluation: near-copies in 2 of the 7 test recordings, and a sensitivity

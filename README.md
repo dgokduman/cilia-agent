@@ -219,8 +219,8 @@ Before the viva:
 ## Results
 
 Frozen campaign `main_v1` (tag `results-v1`), mask mAP50-95 on the held-out test split (200 frames, 7 recordings),
-evaluated once. Sources: `results/main_v1/tables/summary_paper.csv` and `runs.csv`; the paper is
-[paper/main.pdf](paper/main.pdf). Video: `<link to be added>`.
+evaluated once. Sources: `results/main_v1/tables/summary_paper.csv` and `runs.csv`. The paper PDF is not in the repository; build
+it from `paper/` with `cd paper && make`. Video: `<link to be added>`.
 
 | Method | Test mask mAP50-95, mean ± std (R = 3) | Repeats 0 / 1 / 2 | Test mask mAP50 | Selected val mask mAP50-95 | Trials per search | LLM calls per search |
 |---|---|---|---|---|---|---|

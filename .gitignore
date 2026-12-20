@@ -22,6 +22,10 @@ configs/data*.yaml
 !paper/figures/**
 !docs/figures/**
 !results/**/figures/*.png
+# private course build only (real cilia frames): never in the repository, even under paper/figures
+paper/figures/private/
+# no PDFs at all (paper, figures), in any letter case: build them locally, e.g. `cd paper && make`
+*.[pP][dD][fF]
 # previous report contains embedded patient images
 *REPORT*.md
 

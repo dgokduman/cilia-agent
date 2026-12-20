@@ -1,7 +1,7 @@
 % Fig. 1: architecture of the agent loop (vector, TikZ). Compile standalone:
 %   cd paper/figures && pdflatex fig1_architecture.tex
-% main.tex includes the resulting fig1_architecture.pdf at \textwidth (figure*); the PDF is committed so the
-% paper builds without the helvetic font package. Labels mirror the code:
+% main.tex includes the resulting fig1_architecture.pdf at \textwidth (figure*); the PDF is not committed:
+% `make` in paper/ builds it first (needs the helvetic font package). Labels mirror the code:
 %   agent/{llm_searcher,actions,tools,memory}.py, core/{runner,budget}.py,
 %   trainers/{ultralytics_trainer,_train_worker}.py, searchers/{random_search,tpe}.py, eval/{freeze,test_eval}.py
 \documentclass[tikz,border=1pt]{standalone}
