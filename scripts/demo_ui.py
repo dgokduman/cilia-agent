@@ -4,6 +4,7 @@
     python scripts/demo_ui.py show campaigns/viva_20261220-034510 [--gallery DIR] [--no-open]
     python scripts/demo_ui.py quick [--fake-llm] [--budget S] [--no-open]     # MockTrainer, SYNTHETIC scores
     python scripts/demo_ui.py real [--data YAML] [--budget S] [--device D] [--no-open]   # public BBBC038
+    python scripts/demo_ui.py index [--no-open]        # every run's page + campaigns/index.html (all runs)
 
 ``show`` renders an existing run (``campaigns/viva_X`` or its ``llm_reflection/r0`` folder); if the run is still
 being written it keeps re-rendering until it ends. ``quick`` starts ``scripts/viva_demo.py`` (MockTrainer,
@@ -15,22 +16,30 @@ search on public data, then ``scripts/visualize_predictions.py`` draws the best 
 
 The page is written to ``<run_dir>/demo.html`` (campaigns/ is git-ignored) and opened in the default browser
 (file:// URI; no server, no port, no CDN). While the run is in progress the page reloads itself every 3 s.
+``index`` (re)renders the page of every run under campaigns/ (main_v1, overnight_exploratory_v1, viva_*; not
+_pilot) and writes ``campaigns/index.html``, one clickable overview with relative links; once it exists, every
+run page links back to it. Runs without an LLM (random, TPE, the fixed references) get the same page without
+the decision / reflection parts.
 
 Privacy: images are embedded only for public data (BBBC038 / coco8), checked three ways (the run's data
 fingerprint, the gallery folder name and the gallery's own manifest); for any other data the page says only
 that the mask gallery is private. All text from files and LLM replies is HTML-escaped; home paths are
-replaced by ``~`` (the only exception: the file:// link to a public gallery).
+replaced by ``~``. A public gallery is linked by a relative path (a file:// link only if there is none, e.g. on
+another drive). One malformed run folder does not stop ``index``: its row says it could not be read.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import csv
 import html
+import io
 import json
 import math
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -40,14 +49,15 @@ import webbrowser
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # works without `pip install -e .`
 
 from cilia_agent.agent.prompts import TOOL_RESULT_PREFIX  # noqa: E402
+from cilia_agent.core.types import REFERENCE_METHODS, SEARCH_METHODS  # noqa: E402
 from cilia_agent.data.fingerprint import (  # noqa: E402
     DataFingerprintError,
     data_fingerprint,
@@ -92,9 +102,42 @@ FAIL_WORDS = {  # ProposalFailed reasons of agent/llm_searcher.py
     "max_repairs": "still invalid after the allowed repairs",
     "max_turns": "no run_trial within the allowed LLM calls",
 }
+STOP_SHORT = {  # the same, for the index tables
+    "budget_exhausted": "budget used up",
+    "searcher_stop": "agent stopped",
+    "proposal_failures": "3 failed decisions",
+    "rejection_limit": "too many rejections",
+}
+REFERENCE_TEXT = "fixed configuration, outside the search budget"
 METHOD_WORDS = {
     "llm_reflection": "LLM agent with reflection",
     "llm_no_reflection": "LLM agent without reflection (ablation)",
+    "random": "random search (baseline, no LLM)",
+    "tpe": "TPE, Bayesian optimisation with Optuna (baseline, no LLM)",
+    "ref_defaults": "reference: Ultralytics default settings (fixed, no search)",
+    "ref_manual": "reference: the previous study's manual settings (fixed, no search)",
+}
+METHOD_SHORT = {  # the paper's labels (eval/aggregate.py METHOD_LABELS)
+    "llm_reflection": "LLM + reflection",
+    "llm_no_reflection": "LLM, no reflection",
+    "random": "Random",
+    "tpe": "TPE",
+    "ref_defaults": "Ref. defaults",
+    "ref_manual": "Ref. manual",
+}
+NON_LLM_METHODS = ("random", "tpe", *REFERENCE_METHODS)
+TPE_STARTUP_DEFAULT = 3  # configs/campaign.yaml tpe.n_startup_trials (a manifest keeps only its hash)
+PROPOSED_BY = {  # the per-trial "Proposed by" line of the methods without an LLM (tpe: see tpe_labels)
+    "random": "a random draw from the search space (uniform, no repeats)",
+    "ref_defaults": f"{REFERENCE_TEXT} (configs/references.yaml)",
+    "ref_manual": f"{REFERENCE_TEXT} (configs/references.yaml)",
+}
+METHOD_HOW = {  # the same once, above the trial cards ({n}: the number of TPE start-up draws)
+    "random": "drawn at random (uniformly, no repeats) from the search space",
+    "tpe": (
+        "proposed by Optuna's TPE sampler: its first {n} scored trials are random start-up draws, the later "
+        "ones are chosen by a model built on the earlier scores"
+    ),
 }
 MODEL_WORDS = {"n": "nano", "s": "small", "m": "medium", "l": "large", "x": "extra large"}
 _IMAGE_ID = re.compile(r"\bg[0-9A-Za-z]{4,}_f[0-9A-Za-z]{2,}\b")  # cilia frame-stem pattern (never shown)
@@ -148,6 +191,15 @@ def scrub(text: Any) -> str:
 
 def esc(text: Any) -> str:
     return html.escape(scrub(text), quote=True)
+
+
+def _dict(x: Any) -> dict[str, Any]:
+    """``x`` if it is a dict, else an empty one (a malformed file must not crash a page)."""
+    return x if isinstance(x, dict) else {}
+
+
+def _list(x: Any) -> list[Any]:
+    return x if isinstance(x, list) else []
 
 
 def num(x: Any) -> float | None:
@@ -699,6 +751,7 @@ class Gallery:
     index_uri: str | None
     caption: str
     warning: str | None = None
+    index_path: Path | None = None  # the page links it relatively (no home path in the page source)
 
 
 def load_gallery(
@@ -736,7 +789,8 @@ def load_gallery(
         f"Masks of the best checkpoint on {n_eval} {split} images (public data): ground truth vs prediction. "
         "Open the gallery for the per-image panels and numbers."
     )
-    return Gallery(images, index.resolve().as_uri() if index.is_file() else None, caption, warning), ""
+    found = index.resolve() if index.is_file() else None
+    return Gallery(images, found.as_uri() if found else None, caption, warning, found), ""
 
 
 # --- the run as a whole ------------------------------------------------------------------------------------
@@ -773,13 +827,44 @@ class RunView:
 
     @property
     def method(self) -> str:
-        return str(self.manifest.get("method") or (self.records[0]["method"] if self.records else "?"))
+        return str(self.manifest.get("method") or self._first_record("method"))
 
     @property
     def trainer_kind(self) -> str:
-        return str(
-            self.manifest.get("trainer_kind") or (self.records[0]["trainer_kind"] if self.records else "?")
-        )
+        return str(self.manifest.get("trainer_kind") or self._first_record("trainer_kind"))
+
+    def _first_record(self, key: str) -> Any:
+        """A field of the first trial record ('?' if there is none: a malformed file must not crash a page)."""
+        return (self.records[0].get(key) if self.records else None) or "?"
+
+    @property
+    def uses_llm(self) -> bool:
+        """False for the baselines and the references (no LLM: no decisions, no lessons); an unknown method
+        counts as an LLM run (the page then looks as before)."""
+        return self.method not in NON_LLM_METHODS
+
+    @property
+    def is_reference(self) -> bool:
+        return self.method in REFERENCE_METHODS
+
+    @property
+    def repeat(self) -> int | None:
+        r = self.manifest.get("repeat")
+        return r if isinstance(r, int) and not isinstance(r, bool) else None
+
+    def gpu_used(self) -> float:
+        """GPU-seconds charged so far (the search result's total once it exists)."""
+        used = num((self.search_result or self.failure_result or {}).get("gpu_seconds_used"))
+        return used if used is not None else sum(_charged(r) for r in self.records)
+
+    def stop_text(self, *, short: bool = False) -> str:
+        """Why the run ended, in words; a reference is not a search, so it has no stop reason of its own."""
+        if self.is_reference:
+            return REFERENCE_TEXT
+        reason = str((self.search_result or {}).get("stop_reason", "?"))
+        if reason == "searcher_stop" and not self.uses_llm:
+            return "the method stopped (no more proposals)"
+        return (STOP_SHORT if short else STOP_WORDS).get(reason, reason)
 
     def scored(self) -> list[dict[str, Any]]:
         return [r for r in self.records if _score(r) is not None]
@@ -794,7 +879,7 @@ class RunView:
 
 
 def _score(rec: dict[str, Any], key: str = "val_mask_map50_95") -> float | None:
-    res = rec.get("result") or {}
+    res = _dict(rec.get("result"))
     v = res.get(key)
     return float(v) if res.get("status") in SCORED and isinstance(v, int | float) else None
 
@@ -1074,7 +1159,7 @@ def svg_progress(records: Sequence[dict[str, Any]], total: float, ymax: float) -
     best = None
     for r in records:
         sc, xx, t = _score(r), x(_spent_after(r)), tid(r.get("trial_index"))
-        pred = (r.get("plan") or {}).get("expected_val_map")
+        pred = _dict(r.get("plan")).get("expected_val_map")
         before = best
         if sc is not None and (best is None or sc > best):
             best = sc
@@ -1258,6 +1343,26 @@ svg .err{stroke:#bbb;stroke-width:1.5} svg .fail{fill:#a32020;font-size:20px;fon
 footer{margin-top:40px;font-size:.84rem;color:var(--ink2);border-top:1px solid var(--grid);padding-top:12px}
 code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.9em}
 details{margin-top:10px} summary{cursor:pointer;color:var(--ink2)}
+a{color:#1757ac}
+.backnav{margin:0 0 12px;font-size:.95rem} .backnav a{font-weight:600;text-decoration:none}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.score{font-weight:700;font-variant-numeric:tabular-nums}
+.toc{display:flex;flex-wrap:wrap;gap:8px 22px;margin:12px 0 4px;font-size:.95rem}
+td.grp{font-weight:700;vertical-align:top;background:#fafbfc;white-space:nowrap}
+td a.open{font-weight:700;font-size:1.02rem}
+table.idx th{white-space:normal;vertical-align:bottom} table.idx td{vertical-align:middle}
+.case{display:block;width:max-content;max-width:190px;margin-top:4px;font-size:.76rem;font-weight:700;
+padding:2px 10px;border-radius:10px;background:#eef5fe;color:#1757ac;border:1px solid #84b9f3;line-height:1.3}
+img.thumb{width:200px;height:auto;border:1px solid var(--border);border-radius:6px;display:block}
+.tablewrap{overflow-x:auto;border-radius:12px}
+@media (max-width:1000px){html{font-size:16px} main{padding:16px 14px 48px} th,td{padding:6px 8px}
+.case{max-width:140px}}
+.cmdbox{background:var(--surface);border:2px solid #84b9f3;border-radius:14px;padding:16px 22px;margin-top:8px}
+.cmd{display:flex;gap:10px;align-items:center;margin:14px 0 2px}
+.cmd code{flex:1;background:#14202c;color:#eef3f8;padding:10px 14px;border-radius:8px;font-size:.92rem;
+user-select:all;overflow-x:auto;white-space:nowrap}
+button.copy{font:inherit;font-size:.86rem;padding:7px 16px;border-radius:8px;border:1px solid #84b9f3;
+background:#eef5fe;color:#1757ac;cursor:pointer;font-weight:600}
 """
 
 # Every page restores the scroll position (the final page replaces the last live one in the same tab); only
@@ -1382,28 +1487,64 @@ def _requested_epochs(cfg: dict[str, Any]) -> int:
     return e if isinstance(e, int) and not isinstance(e, bool) and e > 0 else 2
 
 
+def tpe_startup(manifest: dict[str, Any]) -> int:
+    """TPE's number of random start-up draws: the manifest's tpe.n_startup_trials if it has one, else 3."""
+    n = _dict(manifest.get("tpe")).get("n_startup_trials")
+    return n if isinstance(n, int) and not isinstance(n, bool) and n >= 0 else TPE_STARTUP_DEFAULT
+
+
+def tpe_labels(records: Sequence[dict[str, Any]], n: int) -> dict[int, str]:
+    """Who chose each TPE trial: a random start-up draw while fewer than ``n`` earlier trials were scored
+    (Optuna counts only scored trials; a failed one is told as FAIL), afterwards the TPE model."""
+    labels: dict[int, str] = {}
+    scored = draws = 0
+    for r in records:  # sorted by trial index
+        if scored < n:
+            draws += 1
+            labels[index_of(r)] = (
+                f"random start-up draw ({draws} of {n})"
+                if draws <= n
+                else f"random start-up draw (one more: a failed trial does not count towards the {n})"
+            )
+        else:
+            labels[index_of(r)] = "TPE model, built on the earlier scores"
+        scored += _score(r) is not None
+    return labels
+
+
+def _proposed_by(view: RunView, rec: dict[str, Any]) -> str:
+    if view.method == "tpe":
+        return tpe_labels(view.records, tpe_startup(view.manifest)).get(index_of(rec), "Optuna's TPE sampler")
+    return PROPOSED_BY.get(view.method, "the method (no LLM)")
+
+
 def _trial_html(view: RunView, rec: dict[str, Any], decisions: Sequence[Decision], scale: float) -> str:
     ti = index_of(rec)
-    res, plan, bud = rec.get("result") or {}, rec.get("plan") or {}, rec.get("budget") or {}
+    res, plan, bud = _dict(rec.get("result")), _dict(rec.get("plan")), _dict(rec.get("budget"))
     best = view.best()
-    is_best = best is not None and best.get("trial_id") == rec.get("trial_id")
-    cfg = rec.get("config") or {}
+    is_best = best is not None and best.get("trial_id") == rec.get("trial_id") and not view.is_reference
+    raw_cfg = rec.get("config")  # a dict, or TrialConfig.short() text in an odd file
+    cfg = _dict(raw_cfg)
     out = [f'<section class="trial{" bestt" if is_best else ""}" id="trial-{ti}">']
     badge = '<span class="badge">BEST (selected)</span>' if is_best else ""
     out.append(
         f'<div class="th"><span class="tid">{tid(ti)}</span>'
-        f"<h3>Trial {ti + 1 if ti >= 0 else '?'}: {esc(cfg_short(cfg))}</h3>{badge}</div>"
+        f"<h3>Trial {ti + 1 if ti >= 0 else '?'}: {esc(cfg_short(raw_cfg))}</h3>{badge}</div>"
     )
-    out.append('<div class="phase"><div class="plabel">Decision</div><div>')
-    if decisions:
-        out.append(_decisions_html(decisions))
+    if view.uses_llm:
+        out.append('<div class="phase"><div class="plabel">Decision</div><div>')
+        if decisions:
+            out.append(_decisions_html(decisions))
+        else:
+            out.append(f'<div class="muted">{esc(_no_steps_text(view))}</div>')
+        out.append("</div></div>")
     else:
-        out.append(f'<div class="muted">{esc(_no_steps_text(view))}</div>')
-    out.append("</div></div>")
+        who = _proposed_by(view, rec)
+        out.append(f'<div class="phase"><div class="plabel">Proposed by</div><div>{esc(who)}</div></div>')
     sc, sc50 = _score(rec), _score(rec, "val_mask_map50")
     status = str(res.get("status", "?"))
     out.append('<div class="phase"><div class="plabel">Trial</div><div class="trialgrid"><div>')
-    out.append(f'<div class="kv"><b>configuration</b>{esc(cfg_words(cfg))}</div>')
+    out.append(f'<div class="kv"><b>configuration</b>{esc(cfg_words(raw_cfg))}</div>')
     if plan.get("hypothesis"):
         out.append(f'<div class="kv"><b>hypothesis</b>{esc(plan["hypothesis"])}</div>')
     if plan.get("expected_effect"):
@@ -1411,14 +1552,23 @@ def _trial_html(view: RunView, rec: dict[str, Any], decisions: Sequence[Decision
     out.append(
         f'<div class="kv"><b>outcome</b>{esc(STATUS_WORDS.get(status, status))}, '
         f"{esc(res.get('epochs_completed', '?'))}/{esc(cfg.get('epochs', '?'))} epochs, "
-        f"{fnum(bud.get('charged_gpu_seconds'), 0)} GPU-s, mAP50 {fnum(sc50)}; "
-        f"{fnum(bud.get('remaining_after'), 0)} s left</div>"
+        f"{fnum(bud.get('charged_gpu_seconds'), 0)} GPU-s, mAP50 {fnum(sc50)}"
+        + ("" if view.is_reference else f"; {fnum(bud.get('remaining_after'), 0)} s left")
+        + "</div>"
     )
-    out.append(_pv_html(plan.get("expected_val_map"), sc, scale))
+    if view.uses_llm:
+        out.append(_pv_html(plan.get("expected_val_map"), sc, scale))
+    else:
+        out.append(
+            f'<div class="kv"><b>score</b><span><span class="score">{fnum(sc, 4)}</span> val mask mAP50-95</span></div>'
+        )
     out.append(
         '</div><div><div class="small muted">learning curve (val mask mAP50-95 per epoch)</div>'
-        f"{svg_curve(res.get('curve') or [], _requested_epochs(cfg), scale)}</div></div></div>"
+        f"{svg_curve(_list(res.get('curve')), _requested_epochs(cfg), scale)}</div></div></div>"
     )
+    if not view.uses_llm:  # no lesson to show: the method has no LLM
+        out.append("</section>")
+        return "".join(out)
     refl = view.reflections.get(ti)
     lesson = rec.get("reflection") or (refl.lesson if refl else None)
     supported = rec.get("hypothesis_supported") or (refl.supported if refl else None)
@@ -1497,11 +1647,10 @@ def _inprogress_html(view: RunView, decisions: Sequence[Decision], scale: float,
 
 
 def _end_html(view: RunView, decisions: Sequence[Decision], *, live: bool) -> str:
-    sr = view.search_result or {}
-    reason = str(sr.get("stop_reason", "?"))
+    title = "Reference run" if view.is_reference else "End of the search"
     out = [
-        f'<section class="endcard" id="end"{" data-latest" if live else ""}><div class="th"><h3>End of the search: '
-        f"{esc(STOP_WORDS.get(reason, reason))}</h3></div>"
+        f'<section class="endcard" id="end"{" data-latest" if live else ""}><div class="th"><h3>{title}: '
+        f"{esc(view.stop_text())}</h3></div>"
     ]
     if decisions:
         out.append(
@@ -1511,7 +1660,7 @@ def _end_html(view: RunView, decisions: Sequence[Decision], *, live: bool) -> st
     best = view.best()
     if best is not None:
         out.append(
-            f'<div class="kv"><b>selected</b>{tid(best.get("trial_index"))} '
+            f'<div class="kv"><b>{"result" if view.is_reference else "selected"}</b>{tid(best.get("trial_index"))} '
             f"({esc(cfg_words(best.get('config')))}) with val mask mAP50-95 {fnum(_score(best), 4)}</div>"
         )
     out.append("</section>")
@@ -1519,11 +1668,10 @@ def _end_html(view: RunView, decisions: Sequence[Decision], *, live: bool) -> st
 
 
 def _header_html(view: RunView, *, live: bool, phase_note: str | None, failed: bool) -> str:
-    m, sr = view.manifest, view.search_result
+    m = view.manifest
     if view.finished:
         cls, label = "finished", "FINISHED"
-        why = STOP_WORDS.get(str(sr.get("stop_reason")), str(sr.get("stop_reason")))
-        sub = f"stop reason: {why}"
+        sub = view.stop_text() if view.is_reference else f"stop reason: {view.stop_text()}"
     elif view.server_failure:
         cls, label = "error", "ENDED WITH AN ERROR"
         sub = "the LLM server (Ollama) failed during the search; this run is not a result"
@@ -1535,17 +1683,29 @@ def _header_html(view: RunView, *, live: bool, phase_note: str | None, failed: b
         cls, label, sub = "incomplete", "INCOMPLETE", "no search_result.json (still running or interrupted)"
     if phase_note:
         sub = phase_note
+    if view.is_reference:
+        h1, space = (
+            "Cilia-agent: reference training (fixed configuration)",
+            "no search (one fixed configuration)",
+        )
+    else:
+        h1 = (
+            "Cilia-agent: LLM agent searching segmentation settings"
+            if view.uses_llm
+            else "Cilia-agent: baseline search of segmentation settings"
+        )
+        space = f"{m.get('space_size', '?')} configurations"
+    repeat = f"<span><b>repeat</b> r{view.repeat}</span>" if view.repeat is not None else ""
     out = [
-        '<div class="head"><div><h1>Cilia-agent: LLM agent searching segmentation settings</h1>'
+        f'<div class="head"><div><h1>{esc(h1)}</h1>'
         f'<div class="meta"><span><b>method</b> {esc(METHOD_WORDS.get(view.method, view.method))}</span>'
-        f"<span><b>run</b> {esc(m.get('campaign_id', view.run_dir.name))}</span>"
-        f"<span><b>search space</b> {esc(m.get('space_size', '?'))} configurations</span>"
-        f"<span><b>started</b> {esc(str(m.get('started_at', '?')).replace('T', ' ').replace('+00:00', ' UTC'))}"
-        "</span></div></div>"
+        f"<span><b>run</b> {esc(m.get('campaign_id', view.run_dir.name))}</span>{repeat}"
+        f"<span><b>search space</b> {esc(space)}</span>"
+        f"<span><b>started</b> {esc(_started(m))}</span></div></div>"
         f'<div><span class="pill {cls}"><span class="dot"></span>{label}</span>'
         f'<div class="stopwhy muted">{esc(sub)}</div></div></div>'
     ]
-    task = ((m.get("llm") or {}).get("settings") or {}).get("task_description")
+    task = _dict(_dict(m.get("llm")).get("settings")).get("task_description")
     if view.trainer_kind == "mock":
         out.append(
             '<div class="banner synthetic"><span class="icon">!</span>'
@@ -1559,7 +1719,7 @@ def _header_html(view: RunView, *, live: bool, phase_note: str | None, failed: b
             f"REAL training (Ultralytics) on public data: {esc(name)}"
             f"{f' - device {esc(device)}' if device else ''}</div>"
         )
-        if task is None or "cilia" in str(task).lower():
+        if view.uses_llm and (task is None or "cilia" in str(task).lower()):
             out.append(
                 '<div class="small muted">Note: the agent\'s task text still describes the cilia dataset '
                 f"(viva_demo.py has no option to change it); the images are {esc(name)}.</div>"
@@ -1569,69 +1729,92 @@ def _header_html(view: RunView, *, live: bool, phase_note: str | None, failed: b
             '<div class="banner private"><span class="icon">i</span>'
             "REAL training (Ultralytics) on private data - no images are shown on this page</div>"
         )
-    out.append(f'<div class="meta">{_llm_line(m)}</div>')
+    llm_line = (
+        _llm_line(m) if view.uses_llm else "<span><b>LLM</b> none (this method does not use an LLM)</span>"
+    )
+    out.append(f'<div class="meta">{llm_line}</div>')
     total = num(m.get("budget_gpu_seconds")) or 0.0
-    used = num((sr or view.failure_result or {}).get("gpu_seconds_used"))
-    spent = used if used is not None else sum(_charged(r) for r in view.records)
+    spent = view.gpu_used()
+    if view.is_reference:  # trained with a time cap only, not from a search budget
+        out.append(
+            f'<div class="budget"><div class="meta"><span><b>GPU used</b> {spent:.0f} GPU-s</span>'
+            f"<span>{esc(REFERENCE_TEXT)}</span></div></div>"
+        )
+        return "".join(out)
     pct = 0 if total <= 0 else max(0.0, min(100.0, spent / total * 100))
+    charged = "(LLM thinking time is not charged)" if view.uses_llm else ""
     out.append(
         f'<div class="budget"><div class="meta"><span><b>GPU budget</b> {spent:.0f} of {total:.0f} GPU-s spent '
         f"({pct:.0f}%)</span><span>minimum trial {fint(m.get('min_trial_seconds'))} s</span>"
-        "<span>(LLM thinking time is not charged)</span></div>"
+        f"<span>{charged}</span></div>"
         f'<div class="bartrack"><div class="barfill" style="width:{pct:.1f}%"></div></div></div>'
     )
     return "".join(out)
 
 
+def _started(m: dict[str, Any]) -> str:
+    return str(m.get("started_at", "?")).replace("T", " ").replace("+00:00", " UTC")
+
+
 def _charged(rec: dict[str, Any]) -> float:
-    v = (rec.get("budget") or {}).get("charged_gpu_seconds")
+    v = _dict(rec.get("budget")).get("charged_gpu_seconds")
     return float(v) if isinstance(v, int | float) else 0.0
 
 
 def _llm_line(m: dict[str, Any]) -> str:
-    llm = m.get("llm") or {}
+    llm = _dict(m.get("llm"))
     model, digest = llm.get("model"), str(llm.get("digest") or "")
     if not llm:
-        return "<span><b>LLM</b> unknown (no manifest)</span>"
+        return "<span><b>LLM</b> unknown (not recorded in the manifest)</span>"
     if model == "fake" or llm.get("client") == "FakeLLMClient":
         return (
             "<span><b>LLM</b> scripted stand-in (--fake-llm): fixed order of untried configs, "
             "NOT an intelligent model</span>"
         )
-    host = urlparse(str((llm.get("settings") or {}).get("base_url") or "")).hostname or ""
+    host = urlparse(str(_dict(llm.get("settings")).get("base_url") or "")).hostname or ""
     where = (
         "local Ollama, loopback only"
         if host in ("127.0.0.1", "localhost", "::1")
         else "Ollama (not a loopback address!)"
     )
     version = f", Ollama {esc(llm['server_version'])}" if llm.get("server_version") else ""
-    size = ((llm.get("details") or {}).get("parameter_size")) or ""
+    size = _dict(llm.get("details")).get("parameter_size") or ""
     return (
         f"<span><b>LLM</b> {esc(model)}{f' ({esc(size)})' if size else ''}, digest "
         f"<code>{esc(digest[:12])}</code>, {where}{version}</span>"
     )
 
 
-def _cards_html(view: RunView) -> str:
+def llm_totals(view: RunView) -> tuple[dict[str, Any], bool]:
+    """The run's LLM usage counters and whether they are a running sum of the finished trials ('so far')."""
     sr = view.search_result or view.failure_result
     if sr and isinstance(sr.get("llm"), dict):
-        llm, so_far = sr["llm"], ""
-    else:
-        llm = {}
-        for r in view.records:
-            for k, v in (r.get("llm") or {}).items():
-                if isinstance(v, int | float):
-                    llm[k] = llm.get(k, 0) + v
-        so_far = " so far"
+        return sr["llm"], False
+    llm: dict[str, Any] = {}
+    for r in view.records:
+        for k, v in _dict(r.get("llm")).items():
+            if isinstance(v, int | float):
+                llm[k] = llm.get(k, 0) + v
+    return llm, True
+
+
+def n_trials(view: RunView) -> Any:
+    sr = view.search_result or view.failure_result
+    return sr.get("n_trials") if sr else len(view.records)
+
+
+def _cards_html(view: RunView) -> str:
+    llm, running_sum = llm_totals(view)
+    so_far = " so far" if running_sum else ""
     best = view.best()
-    n_trials = sr.get("n_trials") if sr else len(view.records)
+    count = n_trials(view)
     n_failed = sum(1 for r in view.records if _score(r) is None)
     n_dec = view.n_failed_decisions
     dec_text = f"{n_dec} failed decision{'' if n_dec == 1 else 's'} (no GPU charged)" if n_dec else ""
     cards = [
         (
             "trials",
-            fint(n_trials),
+            fint(count),
             f"{n_failed} failed" if n_failed else "all scored" if view.records else "",
         ),
         (
@@ -1639,6 +1822,19 @@ def _cards_html(view: RunView) -> str:
             fnum(_score(best)) if best else "-",
             f"{tid(best.get('trial_index'))}, mAP50 {fnum(_score(best, 'val_mask_map50'))}" if best else "",
         ),
+    ]
+    if not view.uses_llm:  # no LLM: its counters are all zero, the GPU time says more
+        total = num(view.manifest.get("budget_gpu_seconds"))
+        sub = (
+            "one training with a time cap"
+            if view.is_reference
+            else (f"of {fint(total)} budget" if total else "")
+        )
+        cards.append(("GPU-s used", fint(view.gpu_used()), sub))
+        if view.is_reference:
+            cards[1] = ("val mask mAP50-95", *cards[1][1:])
+        return _cards_div(cards, cls="cards c3")
+    cards += [
         ("LLM calls" + so_far, fint(llm.get("calls")), f"{fint(llm.get('wall_seconds'))} s generation"),
         (
             "invalid actions / repairs",
@@ -1651,36 +1847,45 @@ def _cards_html(view: RunView) -> str:
             f"{fint(llm.get('prompt_tokens'))} prompt + {fint(llm.get('output_tokens'))} output",
         ),
     ]
+    return _cards_div(cards)
+
+
+def _cards_div(cards: Sequence[tuple[str, str, str]], cls: str = "cards") -> str:
     body = "".join(
         f'<div class="card"><div class="k">{esc(k)}</div><div class="v">{esc(v)}</div>'
         f'<div class="sub">{esc(s)}</div></div>'
         for k, v, s in cards
     )
-    return f'<div class="cards">{body}</div>'
+    return f'<div class="{cls}">{body}</div>'
 
 
 def _table_html(view: RunView) -> str:
     best = view.best()
+    llm = view.uses_llm  # the prediction and hypothesis columns exist only for the LLM agent
     rows = []
     for r in view.records:
-        res, plan, cfg = r.get("result") or {}, r.get("plan") or {}, r.get("config") or {}
-        is_best = best is not None and best.get("trial_id") == r.get("trial_id")
+        res, plan, cfg = _dict(r.get("result")), _dict(r.get("plan")), _dict(r.get("config"))
+        # one fixed reference trial is not a selection: no star, no highlight
+        is_best = best is not None and best.get("trial_id") == r.get("trial_id") and not view.is_reference
         status = str(res.get("status", "?"))
+        pred = f'<td class="num">{fnum(plan.get("expected_val_map"))}</td>' if llm else ""
+        hyp = f"<td>{esc(r.get('hypothesis_supported') or '-')}</td>" if llm else ""
         rows.append(
             f'<tr class="{"bestrow" if is_best else ""}"><td class="nw">{tid(r.get("trial_index"))}{" ★" if is_best else ""}</td>'
-            f"<td><code>{esc(cfg_short(cfg))}</code></td><td>{esc(status)}</td>"
+            f"<td><code>{esc(cfg_short(r.get('config')))}</code></td><td>{esc(status)}</td>"
             f'<td class="num">{esc(res.get("epochs_completed", "?"))}/{esc(cfg.get("epochs", "?"))}</td>'
-            f'<td class="num">{fnum(_charged(r), 0)}</td>'
-            f'<td class="num">{fnum(plan.get("expected_val_map"))}</td>'
+            f'<td class="num">{fnum(_charged(r), 0)}</td>{pred}'
             f'<td class="num">{fnum(_score(r), 4)}</td><td class="num">{fnum(_score(r, "val_mask_map50"), 4)}</td>'
-            f"<td>{esc(r.get('hypothesis_supported') or '-')}</td></tr>"
+            f"{hyp}</tr>"
         )
     if not rows:
         return '<div class="muted">no finished trial yet</div>'
+    pred_h = '<th class="num">predicted</th>' if llm else ""
+    hyp_h = "<th>hypothesis supported</th>" if llm else ""
     return (
         "<table><thead><tr><th>trial</th><th>config</th><th>status</th>"
-        '<th class="num">epochs</th><th class="num">GPU-s</th><th class="num">predicted</th>'
-        '<th class="num">val mAP50-95</th><th class="num">val mAP50</th><th>hypothesis supported</th></tr>'
+        f'<th class="num">epochs</th><th class="num">GPU-s</th>{pred_h}'
+        f'<th class="num">val mAP50-95</th><th class="num">val mAP50</th>{hyp_h}</tr>'
         f"</thead><tbody>{''.join(rows)}</tbody></table>"
     )
 
@@ -1693,9 +1898,11 @@ def _gallery_html(view: RunView) -> str:
     if g.warning:
         out.append(f'<div class="note">{esc(g.warning)}</div>')
     out.append(f"<div>{esc(g.caption)}</div>")
-    if g.index_uri:
+    href = (rel_href(g.index_path, view.run_dir) if g.index_path else "") or g.index_uri
+    if href:  # relative, so the page source names no home folder; file:// only without a relative path
         out.append(
-            f'<div style="margin-top:6px"><a href="{html.escape(g.index_uri)}">open the full mask gallery</a></div>'
+            f'<div style="margin-top:6px"><a href="{html.escape(href, quote=True)}">open the full mask gallery</a>'
+            "</div>"
         )
     for label, uri in g.images:
         out.append(f'<div class="small muted" style="margin-top:12px">contact sheet: {esc(label)}</div>')
@@ -1715,17 +1922,47 @@ ACTIONS_LEGEND = (
 )
 
 
+def _timeline_intro(view: RunView) -> str:
+    """The heading and explanation above the per-trial cards."""
+    shorthand = "Config shorthand: model size / image size / epochs / learning rate / augmentation."
+    if view.uses_llm:
+        return (
+            "<h2>What the agent did, step by step</h2>"
+            '<div class="small muted">Each trial: the agent\'s decision (every LLM call: the action it chose, '
+            "its reasoning and the tool result), the training run it asked for, and the lesson it wrote "
+            f"afterwards. {shorthand}</div>{ACTIONS_LEGEND}"
+        )
+    if view.is_reference:
+        what = (
+            "No search: one fixed configuration (configs/references.yaml), trained once for this seed with a "
+            "time cap only, outside the search budget; the paper reports it next to the searches."
+        )
+        return f'<h2>The reference training</h2><div class="small muted">{esc(what)} {shorthand}</div>'
+    how = METHOD_HOW.get(view.method, "proposed by the method").format(n=tpe_startup(view.manifest))
+    what = (
+        f"This baseline uses no LLM: each trial was {how}. "
+        "So there are no decisions, reasoning or lessons to show, only the trials and their results."
+    )
+    return f'<h2>The trials, one by one</h2><div class="small muted">{esc(what)} {shorthand}</div>'
+
+
 def render_page(
-    view: RunView, *, live: bool = False, phase_note: str | None = None, failed: bool = False
+    view: RunView,
+    *,
+    live: bool = False,
+    phase_note: str | None = None,
+    failed: bool = False,
+    index_href: str | None = None,
 ) -> str:
-    """The whole page. ``live`` = the run is in progress and somebody re-renders it (reload every 3 s)."""
+    """The whole page. ``live`` = the run is in progress and somebody re-renders it (reload every 3 s).
+    ``index_href`` = relative link to campaigns/index.html (default: found next to the run, if it exists)."""
     by_trial: dict[int, list[Decision]] = {}
     for d in view.decisions:
         by_trial.setdefault(d.trial_index, []).append(d)
     scores: list[float | None] = []
     for r in view.records:
-        scores += [_score(r), (r.get("plan") or {}).get("expected_val_map")]
-        curve = (r.get("result") or {}).get("curve") or []
+        scores += [_score(r), _dict(r.get("plan")).get("expected_val_map")]
+        curve = _list(_dict(r.get("result")).get("curve"))
         scores += [p.get("val_mask_map50_95") for p in curve if isinstance(p, dict)]
     scores += [p.get("val_mask_map50_95") for p in view.live_curve]
     scale = score_ceiling(scores)
@@ -1741,12 +1978,16 @@ def render_page(
         [_spent_after(r) for r in view.records] or [1]
     )
     chart = ""
-    if view.records:
+    if view.records and not view.is_reference:  # one fixed trial: nothing to plot over the budget
+        predicted = (
+            '<span class="lg"><span class="m p"></span>score the agent predicted before the trial</span>'
+            if view.uses_llm
+            else ""
+        )
         chart = (
             '<div class="chartcard"><div class="legend">'
             '<span class="lg"><span class="m l"></span>best score so far</span>'
-            '<span class="lg"><span class="m a"></span>actual score of a trial</span>'
-            '<span class="lg"><span class="m p"></span>score the agent predicted before the trial</span></div>'
+            f'<span class="lg"><span class="m a"></span>actual score of a trial</span>{predicted}</div>'
             f"{svg_progress(view.records, total, scale)}</div>"
         )
     notes = []
@@ -1766,18 +2007,23 @@ def render_page(
     generated = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
     files = ", ".join(view.files_used) or "none"
     script = SCROLL_JS % {"reload": RELOAD_JS % RELOAD_EVERY_MS if live else ""}
+    href = index_href if index_href is not None else find_index_href(view.run_dir)
+    back = (
+        f'<div class="backnav"><a href="{html.escape(href, quote=True)}">← back to all runs</a></div>'
+        if href
+        else ""
+    )
+    label = str(view.manifest.get("campaign_id", ""))
+    if view.repeat is not None and not label.startswith("viva_"):
+        label += f" {view.method} r{view.repeat}"
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
-        f"<title>{'[live] ' if live else ''}cilia-agent demo - {esc(view.manifest.get('campaign_id', ''))}</title>"
-        f"<style>{CSS}</style></head><body>{livebar}<main>"
+        f"<title>{'[live] ' if live else ''}cilia-agent demo - {esc(label)}</title>"
+        f"<style>{CSS}</style></head><body>{livebar}<main>{back}"
         f"{_header_html(view, live=live, phase_note=phase_note, failed=failed)}"
         f"{_cards_html(view)}"
-        "<h2>What the agent did, step by step</h2>"
-        '<div class="small muted">Each trial: the agent\'s decision (every LLM call: the action it chose, its '
-        "reasoning and the tool result), the training run it asked for, and the lesson it wrote afterwards. "
-        "Config shorthand: model size / image size / epochs / learning rate / augmentation.</div>"
-        f"{ACTIONS_LEGEND}"
+        f"{_timeline_intro(view)}"
         f"{note_html}"
         f"{''.join(timeline)}"
         f"<h2>All trials{' (SYNTHETIC scores)' if view.trainer_kind == 'mock' else ''}</h2>"
@@ -1792,8 +2038,11 @@ def render_page(
 
 def write_page(run_dir: Path, page: str) -> Path:
     """Atomic write of <run_dir>/demo.html (a reloading browser never sees half a file)."""
-    out = Path(run_dir) / PAGE_NAME
-    tmp = out.with_name(PAGE_NAME + ".tmp")
+    return write_atomic(Path(run_dir) / PAGE_NAME, page)
+
+
+def write_atomic(out: Path, page: str) -> Path:
+    tmp = out.with_name(out.name + ".tmp")
     tmp.write_text(page, encoding="utf-8")
     for attempt in range(10):
         try:
@@ -1820,10 +2069,622 @@ def render_run(
     return write_page(run_dir, render_page(view, live=live, phase_note=phase_note, failed=failed))
 
 
+# --- the index of all runs ---------------------------------------------------------------------------------
+INDEX_NAME = "index.html"
+INDEX_MARK = '<meta name="generator" content="cilia-agent scripts/demo_ui.py index">'  # how run pages find it
+MAIN_CAMPAIGN = "main_v1"
+OVERNIGHT_CAMPAIGN = "overnight_exploratory_v1"
+MAIN_METHODS = (*SEARCH_METHODS, *REFERENCE_METHODS)
+OVERNIGHT_METHODS = ("llm_reflection", "tpe")
+CASE_STUDY = ("llm_reflection", 1)  # the paper's decision trace table shows this main_v1 run
+SUMMARY_CSV = ROOT / "results" / MAIN_CAMPAIGN / "tables" / "summary_paper.csv"
+MAX_SYNTHETIC = 6  # synthetic demo runs listed, newest first
+THUMB_WIDTH = 400  # px of the contact-sheet thumbnail (shown at 200 px: sharp on a retina screen)
+_REPEAT_DIR = re.compile(r"r(\d+)")
+
+
+@dataclass
+class IndexEntry:
+    campaign: str
+    method: str
+    repeat: int
+    view: RunView  # an empty view if the run could not be read (see ``error``)
+    section: str  # main | overnight | public | synthetic | private | unreadable (a viva run not read)
+    active: bool = False  # another process is still writing this run: its live page is left alone
+    # 'could not be read (KeyError)' / 'page could not be rendered (...)': the row says only this, no link
+    error: str | None = None
+
+    @property
+    def run_dir(self) -> Path:
+        return self.view.run_dir
+
+
+def find_runs(campaigns: Path) -> list[tuple[str, str, int, Path]]:
+    """(campaign, method, repeat, run folder) of every run the index lists: main_v1 (its six methods),
+    overnight_exploratory_v1 (llm_reflection, tpe) and the viva_* demo runs. Anything else (the _pilot folder,
+    other campaigns, logs/) and folders without trials.jsonl are skipped."""
+    try:
+        cdirs = sorted(p for p in Path(campaigns).iterdir() if p.is_dir())
+    except OSError:
+        return []
+    found: list[tuple[str, str, int, Path]] = []
+    for cdir in cdirs:
+        if cdir.name == MAIN_CAMPAIGN or cdir.name.startswith("viva_"):
+            methods: Sequence[str] = MAIN_METHODS
+        elif cdir.name == OVERNIGHT_CAMPAIGN:
+            methods = OVERNIGHT_METHODS
+        else:
+            continue
+        for method in methods:
+            mdir = cdir / method
+            if not mdir.is_dir():
+                continue
+            reps = []
+            for rdir in mdir.iterdir():
+                m = _REPEAT_DIR.fullmatch(rdir.name)
+                if m and rdir.is_dir() and (rdir / "trials.jsonl").is_file():
+                    reps.append((int(m.group(1)), rdir))
+            found += [(cdir.name, method, k, rdir) for k, rdir in sorted(reps)]
+    return found
+
+
+def llm_kind(view: RunView) -> str:
+    """'none' (the method has no LLM), 'fake' (the scripted stand-in of --fake-llm) or 'local' (Ollama)."""
+    if not view.uses_llm:
+        return "none"
+    llm = _dict(view.manifest.get("llm"))
+    return "fake" if llm.get("model") == "fake" or llm.get("client") == "FakeLLMClient" else "local"
+
+
+def run_section(campaign: str, view: RunView) -> str:
+    """Where the index lists a run. A viva run is 'public' only if the data check of the run page says so
+    (content fingerprint of a known public dataset or the coco8 built-in); MockTrainer runs are 'synthetic'
+    whatever their LLM; real training on any other data is 'private' (listed without images).
+
+    The LLM does not decide the section, the trainer does: a real public training driven by the scripted
+    --fake-llm stand-in stays in 'public' (its scores and masks are real; the synthetic section says
+    'MockTrainer scores'), and its row's LLM column names the scripted stand-in."""
+    if campaign == MAIN_CAMPAIGN:
+        return "main"
+    if campaign == OVERNIGHT_CAMPAIGN:
+        return "overnight"
+    if view.trainer_kind == "mock" or view.data_kind == "synthetic":
+        return "synthetic"
+    return "public" if view.data_kind == "public" else "private"
+
+
+def empty_view(run_dir: Path) -> RunView:
+    """The stand-in view of a run folder that could not be read (no data, no images)."""
+    return RunView(
+        run_dir=Path(run_dir),
+        manifest={},
+        records=[],
+        decisions=[],
+        reflections={},
+        search_result=None,
+        failure_result=None,
+        steps_source="none",
+        data_kind="private",
+        data_key=None,
+        gallery=None,
+        gallery_text="",
+        live_curve=[],
+        files_used=[],
+        skipped_lines=0,
+    )
+
+
+def unreadable(what: str, exc: BaseException) -> str:
+    """The row text of a run that failed: the exception type only (its message may quote file content)."""
+    return f"{what} ({type(exc).__name__})"
+
+
+def load_index(campaigns: Path, *, public_yamls: Sequence[Path] = (DEFAULT_PUBLIC_DATA,)) -> list[IndexEntry]:
+    """Every listed run with its section; a run folder that cannot be read becomes a placeholder entry (its
+    row says so) instead of stopping the whole index and the double-click launcher."""
+    entries = []
+    for campaign, method, repeat, run_dir in find_runs(campaigns):
+        try:
+            view = load_run(run_dir, public_yamls=public_yamls)
+            active = run_state(run_dir) == "open" and time.time() - _latest_mtime(run_dir) < INACTIVE_AFTER_S
+            entry = IndexEntry(campaign, method, repeat, view, run_section(campaign, view), active)
+        except Exception as exc:  # a malformed file of one run; the others are still listed
+            section = {MAIN_CAMPAIGN: "main", OVERNIGHT_CAMPAIGN: "overnight"}.get(campaign, "unreadable")
+            entry = IndexEntry(
+                campaign,
+                method,
+                repeat,
+                empty_view(run_dir),
+                section,
+                error=unreadable("could not be read", exc),
+            )
+        entries.append(entry)
+    return entries
+
+
+def rel_href(target: Path, start: Path) -> str:
+    """URL-quoted relative link from folder ``start`` to ``target`` ('' if there is no relative path)."""
+    try:
+        rel = os.path.relpath(Path(target).resolve(), Path(start).resolve())
+    except ValueError:  # Windows: another drive
+        return ""
+    return quote(Path(rel).as_posix(), safe="/._-~")
+
+
+def find_index_href(run_dir: Path) -> str:
+    """Relative link from a run page to the index of all runs (campaigns/index.html written by ``index``), or
+    '' if there is none: the folder up to three levels above the run must hold an index.html of ours."""
+    try:
+        here = Path(run_dir).resolve()
+    except OSError:
+        return ""
+    for parent in list(here.parents)[:3]:
+        idx = parent / INDEX_NAME
+        try:
+            if idx.is_file():
+                with idx.open(encoding="utf-8", errors="replace") as f:
+                    if INDEX_MARK in f.read(4096):
+                        return rel_href(idx, here)
+        except OSError:
+            continue
+    return ""
+
+
+def paper_test_scores(path: Path = SUMMARY_CSV) -> list[tuple[str, str]]:
+    """(method label, 'mean ± std') of the held-out test mask mAP50-95, read from the paper's summary table
+    (results/main_v1/tables/summary_paper.csv; nothing is computed here)."""
+    try:
+        with Path(path).open(encoding="utf-8", newline="") as f:
+            rows = list(csv.DictReader(f))
+    except (OSError, csv.Error, UnicodeDecodeError):
+        return []
+    return [(r["Method"], r["Test mAP50-95"]) for r in rows if r.get("Method") and r.get("Test mAP50-95")]
+
+
+def public_thumbnail(view: RunView) -> str | None:
+    """A small data URI of the run's first mask contact sheet, ONLY for a gallery that passed all three public
+    checks of the run page (the run's data fingerprint, the folder name, the gallery manifest) and was drawn
+    for this very run; None otherwise."""
+    g = view.gallery
+    if g is None or view.data_kind != "public" or g.warning or not g.images:
+        return None
+    uri = g.images[0][1]
+    try:
+        raw = base64.b64decode(uri.split(",", 1)[1])
+    except (IndexError, ValueError):
+        return None
+    try:
+        from PIL import Image
+
+        with Image.open(io.BytesIO(raw)) as im:
+            small = im.convert("RGB")
+            small.thumbnail((THUMB_WIDTH, THUMB_WIDTH * 8))
+            buf = io.BytesIO()
+            small.save(buf, format="JPEG", quality=82)
+        return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    except Exception:  # no PIL or an unreadable image: the sheet itself if it is small
+        return uri if len(uri) <= 1_500_000 else None
+
+
+def _state_text(e: IndexEntry) -> str | None:
+    if e.active:
+        return "running now"
+    if e.view.finished:
+        return None
+    if e.view.server_failure:
+        return "ended with an error (LLM server)"
+    return "incomplete (no result)"
+
+
+def _page_href(e: IndexEntry, base: Path) -> str:
+    """Relative link to the run's page ('' for a run without a page of this index run)."""
+    return "" if e.error is not None else rel_href(e.run_dir / PAGE_NAME, base)
+
+
+def _linked(e: IndexEntry, base: Path, text: str) -> str:
+    """``text`` (escaped) as a link to the run's page: the first cell of a row links too, so the page stays
+    one click away when a narrow window hides the 'open' column."""
+    href = _page_href(e, base)
+    return f'<a href="{html.escape(href, quote=True)}">{esc(text)}</a>' if href else esc(text)
+
+
+def _open_cell(e: IndexEntry, base: Path) -> str:
+    href = _page_href(e, base)
+    return (
+        f'<td><a class="open" href="{html.escape(href, quote=True)}">open</a></td>' if href else "<td>-</td>"
+    )
+
+
+def _llm_calls(e: IndexEntry) -> str:
+    return fint(llm_totals(e.view)[0].get("calls")) if e.view.uses_llm else "-"
+
+
+def _score_cells(view: RunView) -> str:
+    best = view.best()
+    return (
+        f'<td class="num"><b>{fnum(_score(best) if best else None)}</b></td>'
+        f'<td class="num">{fnum(_score(best, "val_mask_map50") if best else None)}</td>'
+    )
+
+
+def _search_table(entries: Sequence[IndexEntry], base: Path, *, case_study: bool) -> str:
+    """One row per run, grouped by method (the method cell spans its repeats)."""
+    if not entries:
+        return '<div class="muted">no runs found</div>'
+    rows = []
+    methods = [m for m in MAIN_METHODS if any(e.method == m for e in entries)]
+    for method in methods:
+        group = sorted((e for e in entries if e.method == method), key=lambda e: e.repeat)
+        for i, e in enumerate(group):
+            first = ""
+            if i == 0:
+                first = (
+                    f'<td class="grp" rowspan="{len(group)}" title="{esc(METHOD_WORDS.get(method, method))}">'
+                    f"{esc(METHOD_SHORT.get(method, method))}</td>"
+                )
+            rows.append(f"<tr>{first}{_search_cells(e, base, case_study=case_study)}</tr>")
+    return _table_wrap(
+        '<table class="idx"><thead><tr><th>method</th><th>repeat</th><th class="num">trials</th>'
+        '<th class="num">GPU-s used</th><th class="num">selected val mask mAP50-95</th>'
+        '<th class="num">val mAP50</th><th class="num">LLM calls</th><th>stop reason</th><th>page</th></tr>'
+        f"</thead><tbody>{''.join(rows)}</tbody></table>"
+    )
+
+
+def _table_wrap(table: str) -> str:
+    """A wide table scrolls sideways in a narrow window instead of pushing its last column off-screen."""
+    return f'<div class="tablewrap">{table}</div>'
+
+
+def _search_cells(e: IndexEntry, base: Path, *, case_study: bool) -> str:
+    """The cells of a main_v1 / overnight row after the method cell (8 columns)."""
+    error = e.error
+    if error is None:
+        try:
+            case = ""
+            if case_study and (e.method, e.repeat) == CASE_STUDY:
+                case = '<span class="case">case study in the paper (decision trace table)</span>'
+            return (
+                f"<td>{_linked(e, base, f'r{e.repeat}')}{case}</td>"
+                f'<td class="num">{fint(n_trials(e.view))}</td><td class="num">{fint(e.view.gpu_used())}</td>'
+                f'{_score_cells(e.view)}<td class="num">{_llm_calls(e)}</td>'
+                f"<td>{esc(_state_text(e) or e.view.stop_text(short=True))}</td>{_open_cell(e, base)}"
+            )
+        except Exception as exc:  # a value of an odd type in one run: this row only
+            error = unreadable("could not be read", exc)
+    return f'<td>r{e.repeat}</td><td class="muted" colspan="6">{esc(error)}</td><td>-</td>'
+
+
+def _space_text(entries: Sequence[IndexEntry]) -> str:
+    """'budget 2400 GPU-s per search, 108 configurations (yolov8n, yolov8s)' from the search manifests."""
+    budgets, spaces, models = set(), set(), []
+    for e in entries:
+        if e.error is not None or e.view.is_reference:
+            continue
+        m = e.view.manifest
+        if num(m.get("budget_gpu_seconds")) is not None:
+            budgets.add(num(m.get("budget_gpu_seconds")))
+        if isinstance(m.get("space_size"), int):
+            spaces.add(m["space_size"])
+        for name in _list(_dict(m.get("space_dimensions")).get("model")):
+            short = str(name).removesuffix("-seg")
+            if short not in models:
+                models.append(short)
+    parts = []
+    if budgets:
+        parts.append("budget " + " / ".join(fint(b) for b in sorted(budgets)) + " GPU-s per search")
+    if spaces:
+        what = " / ".join(str(s) for s in sorted(spaces)) + " configurations"
+        if models:
+            what += " (" + ", ".join(models) + ")"
+        parts.append(f"search space {what}")
+    return ", ".join(parts)
+
+
+def _llm_cell(view: RunView) -> str:
+    kind = llm_kind(view)
+    if kind == "fake":
+        return "scripted stand-in (--fake-llm), not intelligent"
+    if kind == "none":
+        return "none"
+    return str(_dict(view.manifest.get("llm")).get("model") or "local LLM")
+
+
+def _viva_cells(e: IndexEntry, base: Path, *, masks: bool) -> str:
+    """The cells of a viva row after the run cell (6 columns, 7 with the masks)."""
+    cells = (
+        f"<td>{esc(_llm_cell(e.view))}</td>"
+        f'<td class="num">{fint(n_trials(e.view))}</td>{_score_cells(e.view)}'
+        f'<td class="num">{_llm_calls(e)}</td>'
+        f"<td>{esc(_state_text(e) or e.view.stop_text(short=True))}</td>"
+    )
+    if masks:
+        thumb = public_thumbnail(e.view)
+        if thumb:
+            cells += (
+                f'<td><img class="thumb" alt="mask contact sheet (public BBBC038 images)" src="{thumb}"></td>'
+            )
+        elif e.view.gallery is not None and e.view.gallery.warning:
+            cells += '<td class="muted small">gallery drawn for another run: not shown</td>'
+        else:
+            cells += '<td class="muted small">no mask gallery for this run</td>'
+    return cells
+
+
+def _viva_rows(entries: Sequence[IndexEntry], base: Path, *, masks: bool) -> str:
+    rows = []
+    for e in entries:
+        error = e.error
+        if error is None:
+            try:
+                cells = _viva_cells(e, base, masks=masks)
+            except Exception as exc:  # a value of an odd type in one run: this row only
+                error = unreadable("could not be read", exc)
+        if error is not None:
+            cells = f'<td class="muted" colspan="{7 if masks else 6}">{esc(error)}</td>'
+        started = "" if error is not None else esc(_started(e.view.manifest))
+        run = (
+            f'<td class="nw"><b>{_linked(e, base, e.campaign) if error is None else esc(e.campaign)}</b>'
+            f'<div class="small muted">{started}</div></td>'
+        )
+        rows.append(f"<tr>{run}{cells}{_open_cell(e, base) if error is None else '<td>-</td>'}</tr>")
+    head = (
+        '<tr><th>run</th><th>LLM</th><th class="num">trials</th><th class="num">best val mask mAP50-95</th>'
+        f'<th class="num">val mAP50</th><th class="num">LLM calls</th><th>stop reason</th>'
+        f"{'<th>masks (best model, val images)</th>' if masks else ''}<th>page</th></tr>"
+    )
+    return _table_wrap(f'<table class="idx"><thead>{head}</thead><tbody>{"".join(rows)}</tbody></table>')
+
+
+def _newest_first(entries: Iterable[IndexEntry]) -> list[IndexEntry]:
+    return sorted(
+        entries, key=lambda e: (str(e.view.manifest.get("started_at") or ""), e.campaign), reverse=True
+    )
+
+
+REPO_PLACEHOLDER = "/path/to/cilia-agent"
+REPO_PLACEHOLDER_WIN = "C:\\path\\to\\cilia-agent"
+
+
+def _is_windows(windows: bool | None) -> bool:
+    return os.name == "nt" if windows is None else windows
+
+
+def shell_command(sub: str, *, windows: bool | None = None) -> tuple[str, bool]:
+    """The copyable command that runs ``demo_ui.py <sub>`` from the repository, and whether it holds a
+    placeholder folder. macOS / Linux: ``cd ~/<folder> && .venv/bin/python ...``; Windows (cmd.exe has no
+    ``~``): ``cd /d "%USERPROFILE%\\<folder>" && .venv\\Scripts\\python ...``. A repository outside the home folder
+    gets a placeholder path to replace (a page shows no absolute path)."""
+    try:
+        rel: Path | None = ROOT.relative_to(Path.home())
+    except ValueError:
+        rel = None
+    if _is_windows(windows):
+        where = (
+            f'"%USERPROFILE%\\{PureWindowsPath(rel.as_posix())}"'
+            if rel is not None
+            else f'"{REPO_PLACEHOLDER_WIN}"'
+        )
+        return f"cd /d {where} && .venv\\Scripts\\python scripts\\demo_ui.py {sub}", rel is None
+    where = "~/" + shlex.quote(rel.as_posix()) if rel is not None else REPO_PLACEHOLDER
+    return f"cd {where} && .venv/bin/python scripts/demo_ui.py {sub}", rel is None
+
+
+LIVE_COMMANDS = (
+    (
+        "quick",
+        "The agent thinks with the local LLM (Ollama must be running); training is simulated by the "
+        "MockTrainer, so the scores are SYNTHETIC.",
+    ),
+    (
+        "quick --fake-llm",
+        "No LLM needed: a scripted stand-in picks untried configurations in a fixed order (not intelligent); "
+        "SYNTHETIC scores. The quickest check that everything works.",
+    ),
+    (
+        "real --budget 300",
+        "REAL short training on the public BBBC038 nuclei images; the local LLM decides (Ollama must be "
+        "running). A budget of 5 GPU-minutes, plus LLM time, then the masks of the best model; it refuses any "
+        "data that is not public.",
+    ),
+)
+COPY_JS = """<script>
+document.querySelectorAll('button.copy').forEach(function(b){b.addEventListener('click',function(){
+var t=b.getAttribute('data-cmd');function done(){b.textContent='copied';setTimeout(function(){b.textContent='copy';},1500);}
+function fallback(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+try{document.execCommand('copy');done();}catch(e){}document.body.removeChild(a);}
+if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(done,fallback);}else{fallback();}
+});});
+</script>"""
+
+
+def _cmd_html(command: str) -> str:
+    return (
+        f'<div class="cmd"><code>{esc(command)}</code>'
+        f'<button type="button" class="copy" data-cmd="{esc(command)}">copy</button></div>'
+    )
+
+
+def _live_box(*, windows: bool | None = None) -> str:
+    win = _is_windows(windows)
+    terminal = "a Command Prompt (cmd.exe)" if win else "the Terminal app"
+    out = [
+        '<div class="cmdbox"><div><b>This page is a static file: it cannot start programs.</b> To start a demo, '
+        f"press <b>copy</b> next to a command, paste it into {terminal} and press Enter; the demo opens "
+        "its own live page in the browser (Ctrl+C there stops it).</div>"
+    ]
+    placeholder = False
+    for sub, what in LIVE_COMMANDS:
+        command, ph = shell_command(sub, windows=win)
+        placeholder |= ph
+        out.append(_cmd_html(command))
+        out.append(f'<div class="small">{esc(what)}</div>')
+    launcher = (
+        "" if win else "double-click <b>Demo_Arayuzu.command</b> (in the folder that holds cilia-agent) or "
+    )
+    out.append(
+        f'<div style="margin-top:16px">After a new run, {launcher}run this command to list it here:</div>'
+    )
+    command, ph = shell_command("index", windows=win)
+    out.append(_cmd_html(command))
+    if placeholder or ph:
+        where = REPO_PLACEHOLDER_WIN if win else REPO_PLACEHOLDER
+        out.append(
+            f'<div class="note">Replace <code>{esc(where)}</code> by the folder of the cilia-agent repository '
+            "(it is not in the home folder, and this page shows no absolute path).</div>"
+        )
+    out.append("</div>")
+    return "".join(out)
+
+
+SECTIONS = ("main", "overnight", "public", "synthetic", "private", "unreadable")
+
+
+def index_counts(entries: Sequence[IndexEntry]) -> dict[str, int]:
+    by = {s: [e for e in entries if e.section == s] for s in SECTIONS}
+    return {
+        "main": len(by["main"]),
+        "overnight": len(by["overnight"]),
+        "public": len(by["public"]),
+        "public_with_masks": sum(
+            e.error is None and public_thumbnail(e.view) is not None for e in by["public"]
+        ),
+        "synthetic": len(by["synthetic"]),
+        "synthetic_shown": min(len(by["synthetic"]), MAX_SYNTHETIC),
+        "private_viva": len(by["private"]),
+        "running": sum(e.active for e in entries),
+        "errors": sum(e.error is not None for e in entries),  # any section: not read, or no page rendered
+    }
+
+
+def render_index(entries: Sequence[IndexEntry], base: Path, *, summary_csv: Path | None = None) -> str:
+    """campaigns/index.html: every run in five sections, with links relative to ``base`` (the index folder)."""
+    sec = {s: [e for e in entries if e.section == s] for s in SECTIONS}
+    out = []
+    # A. the main experiment
+    out.append('<h2 id="main">Main experiment on cilia (main_v1, frozen, tag results-v1)</h2>')
+    out.append(
+        '<div class="banner private"><span class="icon">i</span>'
+        "patient data: no images are shown; masks are in a private gallery</div>"
+    )
+    space = _space_text(sec["main"])
+    out.append(
+        '<div class="small muted">Real training (Ultralytics) on the cilia data; '
+        f"{esc(space + '; ' if space else '')}validation scores: the score each search selected its model by. "
+        "The test results are in the paper (the held-out test split was evaluated once, after the "
+        "campaign was frozen); this page computes no test score.</div>"
+    )
+    out.append(_search_table(sec["main"], base, case_study=True))
+    tests = paper_test_scores(SUMMARY_CSV if summary_csv is None else summary_csv)
+    if tests:
+        line = " · ".join(f"{label} {value}" for label, value in tests)
+        out.append(
+            '<div class="note"><b>held-out test, evaluated once</b> - test mask mAP50-95, mean ± std per '
+            f"method (read from results/main_v1/tables/summary_paper.csv): {esc(line)}</div>"
+        )
+    # B. the overnight exploratory run
+    out.append('<h2 id="overnight">Overnight exploratory run on cilia (validation only, 1 repeat)</h2>')
+    space = _space_text(sec["overnight"])
+    out.append(
+        '<div class="small muted">Not part of the frozen experiment and never evaluated on the test split'
+        f"{esc('; ' + space if space else '')}. Patient data: no images are shown.</div>"
+    )
+    out.append(_search_table(sec["overnight"], base, case_study=False))
+    # C. public demo data
+    out.append('<h2 id="public">Public demo data (BBBC038 nuclei, real short training, masks shown)</h2>')
+    out.append(
+        '<div class="small muted">Short REAL trainings on public images (viva demos, scripts/demo_ui.py real). '
+        "A mask picture is shown only if the run's data fingerprint, the gallery folder name and the gallery's "
+        "own manifest all say public data.</div>"
+    )
+    public = _newest_first(sec["public"])
+    out.append(_viva_rows(public, base, masks=True) if public else '<div class="muted">no runs found</div>')
+    if sec["private"]:
+        out.append(
+            '<div class="small muted" style="margin-top:14px">Other viva runs: real training on data that is '
+            "not recognised as public (no images):</div>"
+        )
+        out.append(_viva_rows(_newest_first(sec["private"]), base, masks=False))
+    # D. synthetic demos
+    out.append('<h2 id="synthetic">Synthetic demos (MockTrainer scores are not real)</h2>')
+    out.append(
+        '<div class="banner synthetic"><span class="icon">!</span>'
+        "SYNTHETIC scores: the MockTrainer computes them from a formula, no model is trained</div>"
+    )
+    synthetic = _newest_first(sec["synthetic"])
+    shown = synthetic[:MAX_SYNTHETIC]
+    out.append(_viva_rows(shown, base, masks=False) if shown else '<div class="muted">no runs found</div>')
+    older = len(synthetic) - len(shown)
+    if older:
+        out.append(
+            f'<div class="small muted" style="margin-top:6px">{older} older synthetic run'
+            f"{'' if older == 1 else 's'} not listed (newest {MAX_SYNTHETIC} shown).</div>"
+        )
+    if sec["unreadable"]:  # viva runs whose files could not be read: not classified, no page, no images
+        out.append(
+            '<div class="small muted" style="margin-top:14px">Viva runs that could not be read (no page; '
+            "their folders are left as they are):</div>"
+        )
+        out.append(_viva_rows(sec["unreadable"], base, masks=False))
+    # E. live demos
+    out.append('<h2 id="live">Start a live demo</h2>')
+    out.append(_live_box())
+    toc = (
+        '<nav class="toc"><a href="#main">Main experiment (main_v1)</a><a href="#overnight">Overnight run</a>'
+        '<a href="#public">Public demo data (BBBC038)</a><a href="#synthetic">Synthetic demos</a>'
+        '<a href="#live">Start a live demo</a></nav>'
+    )
+    generated = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S %Z")
+    return (
+        f'<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">{INDEX_MARK}'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>cilia-agent demo - all runs</title><style>{CSS}</style></head><body><main>"
+        "<h1>cilia-agent demo - all runs</h1>"
+        '<div class="muted">Click <b>open</b> to see a run step by step: what the agent decided, the trainings '
+        "and their scores. Everything here is read from the run folders in campaigns/.</div>"
+        f"{toc}{''.join(out)}"
+        f"<footer>generated {esc(generated)} by scripts/demo_ui.py index · the links are relative, so the "
+        "campaigns folder can be moved as a whole · no cilia image is shown on this page</footer>"
+        f"</main>{COPY_JS}</body></html>"
+    )
+
+
+def build_index(
+    campaigns: Path = CAMPAIGNS,
+    *,
+    public_yamls: Sequence[Path] = (DEFAULT_PUBLIC_DATA,),
+    summary_csv: Path | None = None,
+) -> tuple[Path, list[IndexEntry], int]:
+    """(Re)render the page of every listed run with a link back to the index, then write
+    <campaigns>/index.html; a run another process is still writing keeps its live page. A run whose page fails
+    is listed without a link (the pages come first, so the index never links a page that was not written).
+    Returns the index, the runs and the pages written."""
+    campaigns = Path(campaigns)
+    entries = load_index(campaigns, public_yamls=public_yamls)
+    index = campaigns / INDEX_NAME
+    written = 0
+    for e in entries:
+        if e.error is not None or (e.active and (e.run_dir / PAGE_NAME).is_file()):
+            continue
+        try:
+            write_page(e.run_dir, render_page(e.view, index_href=rel_href(index, e.run_dir)))
+        except Exception as exc:  # one odd run must not stop the others (nor the launcher)
+            e.error = unreadable("page could not be rendered", exc)
+            continue
+        written += 1
+    write_atomic(index, render_index(entries, campaigns, summary_csv=summary_csv))
+    return index, entries, written
+
+
 # --- commands ----------------------------------------------------------------------------------------------
-def _open(page: Path, enabled: bool) -> None:
-    if enabled:
-        webbrowser.open(page.resolve().as_uri())
+def _open(page: Path, enabled: bool) -> bool:
+    """Open the page in the default browser; False only if that was asked for and did not work."""
+    if not enabled:
+        return True
+    try:
+        return bool(webbrowser.open(page.resolve().as_uri()))
+    except Exception:  # webbrowser.Error, a broken BROWSER setting
+        return False
 
 
 def _latest_mtime(run_dir: Path) -> float:
@@ -2062,6 +2923,30 @@ def cmd_real(args: argparse.Namespace) -> int:
     return _finish(demo, public_yamls=public, open_browser=not args.no_open, gallery=gallery)
 
 
+def cmd_index(args: argparse.Namespace) -> int:
+    campaigns = Path(args.campaigns).expanduser() if args.campaigns else CAMPAIGNS
+    if not campaigns.is_dir():
+        print("no campaigns folder found", file=sys.stderr)
+        return 1
+    public = [DEFAULT_PUBLIC_DATA, *([Path(args.data)] if args.data else [])]
+    index, entries, written = build_index(campaigns, public_yamls=public)
+    c = index_counts(entries)
+    print(f"index: {rel_to_repo(index)}")
+    print(
+        f"  main_v1: {c['main']} runs | overnight: {c['overnight']} | public BBBC038: {c['public']} "
+        f"({c['public_with_masks']} with masks) | synthetic: {c['synthetic']} ({c['synthetic_shown']} listed)"
+        + (f" | other viva (data not public): {c['private_viva']}" if c["private_viva"] else "")
+    )
+    kept = sum(e.active and e.error is None and (e.run_dir / PAGE_NAME).is_file() for e in entries)
+    print(f"  run pages written: {written}" + (f" (left alone, still running: {kept})" if kept else ""))
+    if c["errors"]:
+        print(f"  could not be read or rendered (listed without a link): {c['errors']}")
+    if not _open(index, not args.no_open):
+        print(f"the browser could not be opened: open {rel_to_repo(index)} by hand", file=sys.stderr)
+        return 3  # the launcher's '|| exit 1' then does not claim it opened
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -2084,6 +2969,13 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--device", help="0, mps or cpu (default: auto)")
     r.add_argument("--no-open", action="store_true")
     r.set_defaults(func=cmd_real)
+    i = sub.add_parser("index", help="render every run's page and campaigns/index.html (all runs)")
+    i.add_argument("--campaigns", help="campaigns folder (default: the repository's campaigns/)")
+    i.add_argument(
+        "--data", help=f"public data yaml to recognise the runs' data (default {DEFAULT_PUBLIC_DATA.name})"
+    )
+    i.add_argument("--no-open", action="store_true", help="do not open the browser")
+    i.set_defaults(func=cmd_index)
     return ap
 
 

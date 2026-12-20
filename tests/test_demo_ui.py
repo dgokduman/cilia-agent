@@ -7,6 +7,7 @@ lines in trials.jsonl, searcher transcript lines in llm_transcript.jsonl, manife
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -601,7 +602,9 @@ def test_images_only_for_public_data(tmp_path):
     assert page.count("<img") == 1 and "data:image/png;base64," in page
     assert "REAL training (Ultralytics) on public data: BBBC038v1" in page
     assert "task text still describes the cilia dataset" in page
-    assert g.joinpath("index.html").resolve().as_uri() in page
+    rel = ui.rel_href(g / "index.html", public)  # relative: the page source names no home folder
+    assert rel.startswith("../") and f'href="{rel}">open the full mask gallery' in page
+    assert "file://" not in page and str(Path.home()) not in page
 
     private = make_run(
         tmp_path / "priv", trainer="ultralytics", data={"sha256": "0" * 64, "names": {"0": "x"}}
@@ -762,3 +765,421 @@ def test_show_does_not_watch_a_stale_unfinished_run(tmp_path, capsys):
     assert "INCOMPLETE" in page and "location.reload" not in page
     assert ui._latest_mtime(run) < time.time() - ui.INACTIVE_AFTER_S  # its own demo.html is not activity
     assert "demo.html" in capsys.readouterr().out
+
+
+# --- the index of all runs (python scripts/demo_ui.py index) -----------------------------------------------
+PRIVATE_DATA = {"sha256": "0" * 64, "names": {"0": "x"}}
+
+
+def _row(page: str, needle: str) -> str:
+    """The table row (<tr>...</tr>) of ``page`` that contains ``needle``."""
+    at = page.index(needle)
+    return page[page.rindex("<tr>", 0, at) : page.index("</tr>", at) + len("</tr>")]
+
+
+def _cells(row: str) -> list[str]:
+    """The text of each cell of a table row, tags removed, in column order."""
+    return [re.sub(r"<[^>]+>", "", c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", row, re.S)]
+
+
+def campaign_run(
+    campaigns: Path,
+    campaign: str,
+    method: str = "llm_reflection",
+    repeat: int = 0,
+    *,
+    trainer: str = "ultralytics",
+    data: dict[str, Any] | None = None,
+    llm_model: str = "qwen3.5:9b-q4_K_M",
+    started: str = "2099-01-01T00:00:00+00:00",
+    finished: bool = True,
+) -> Path:
+    """One run folder as campaign.run_one / run_references write it (no LLM fields for the baselines)."""
+    run = campaigns / campaign / method / f"r{repeat}"
+    run.mkdir(parents=True)
+    llm = method.startswith("llm_")
+    ref = method.startswith("ref_")
+    rec = json.loads(record().model_dump_json())
+    trial_id = f"{method}-r{repeat}-t00"
+    rec.update(campaign_id=campaign, method=method, repeat=repeat, trial_id=trial_id, trainer_kind=trainer)
+    if not llm:
+        rec.update(plan=None, reflection=None, hypothesis_supported=None, llm={**_usage(0), "calls": 0})
+    manifest = {
+        "campaign_id": campaign,
+        "method": method,
+        "repeat": repeat,
+        "kind": "reference" if ref else "search",
+        "trainer_kind": trainer,
+        "data": data if data is not None else (None if trainer == "mock" else PRIVATE_DATA),
+        "budget_gpu_seconds": None if ref else 900,
+        "min_trial_seconds": None if ref else 130,
+        "space_size": None if ref else 108,
+        "space_dimensions": None if ref else {"model": ["yolov8n-seg", "yolov8s-seg"]},
+        "started_at": started,
+        "llm": {"model": llm_model, "client": "Narrator", "digest": "56671c2ab938"} if llm else None,
+    }
+    (run / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    (run / "trials.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8")
+    if finished:
+        sr = {
+            "selected_trial_id": trial_id,
+            "n_trials": 1,
+            "gpu_seconds_used": 300.0,
+            "stop_reason": "searcher_stop" if ref else "budget_exhausted",
+            "llm": _usage(5) if llm else {**_usage(0), "calls": 0},
+        }
+        (run / "search_result.json").write_text(json.dumps(sr), encoding="utf-8")
+    return run
+
+
+@pytest.fixture
+def campaigns(tmp_path, monkeypatch) -> tuple[Path, Path]:
+    """A campaigns folder with every kind of run the index knows, and the public data yaml."""
+    c = tmp_path / "campaigns"
+    y = public_dataset(tmp_path)
+    sha = ui.data_fingerprint(y, ("train", "val"))["sha256"]
+    monkeypatch.setattr(ui, "DEFAULT_GALLERY", gallery(tmp_path))  # argv names viva_20990101-000000
+    for method in ("llm_reflection", "random", "ref_defaults"):
+        for k in (0, 1):
+            campaign_run(c, "main_v1", method, k)
+    (c / "main_v1" / "logs").mkdir()
+    (c / "main_v1" / "tpe" / "r0").mkdir(parents=True)  # no trials.jsonl: skipped
+    campaign_run(c, "overnight_exploratory_v1", "llm_reflection")
+    campaign_run(c, "overnight_exploratory_v1", "tpe")
+    campaign_run(c, "_pilot", "llm_reflection")  # skipped
+    campaign_run(c, "other_campaign", "random")  # not listed
+    campaign_run(c, "viva_20990101-000000", data={"sha256": sha, "names": {"0": "nucleus"}})  # public
+    campaign_run(c, "viva_20990101-000001", data=PRIVATE_DATA)  # real training, not public data
+    for i in range(7):
+        campaign_run(c, f"viva_20990102-00000{i}", trainer="mock", started=f"2099-01-02T00:00:0{i}+00:00")
+    campaign_run(
+        c, "viva_20990103-000000", trainer="mock", llm_model="fake", started="2099-01-03T00:00:00+00:00"
+    )
+    summary = tmp_path / "summary_paper.csv"
+    summary.write_text(
+        "Method,Runs,Val mAP50-95,Test mAP50-95\nLLM + reflection,3,0.342 ± 0.014,0.193 ± 0.016\n"
+        "TPE,3,0.339 ± 0.007,0.218 ± 0.013\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(ui, "SUMMARY_CSV", summary)
+    return c, y
+
+
+def test_index_discovers_and_classifies_runs(campaigns):
+    c, y = campaigns
+    entries = ui.load_index(c, public_yamls=(y,))
+    got = {(e.campaign, e.method, e.repeat): e.section for e in entries}
+    assert not any(k[0] in ("_pilot", "other_campaign") for k in got)
+    assert ("main_v1", "tpe", 0) not in got  # no trials.jsonl
+    assert [k for k, s in got.items() if s == "main"] == [
+        ("main_v1", m, k) for m in ("llm_reflection", "random", "ref_defaults") for k in (0, 1)
+    ]
+    assert got[("overnight_exploratory_v1", "llm_reflection", 0)] == "overnight"
+    assert got[("overnight_exploratory_v1", "tpe", 0)] == "overnight"
+    assert got[("viva_20990101-000000", "llm_reflection", 0)] == "public"
+    assert got[("viva_20990101-000001", "llm_reflection", 0)] == "private"
+    assert sum(s == "synthetic" for s in got.values()) == 8
+    kinds = {(e.campaign, e.method): ui.llm_kind(e.view) for e in entries}
+    assert kinds[("viva_20990103-000000", "llm_reflection")] == "fake"
+    assert kinds[("viva_20990102-000000", "llm_reflection")] == "local"
+    assert kinds[("main_v1", "random")] == "none" and kinds[("main_v1", "ref_defaults")] == "none"
+    counts = ui.index_counts(entries)
+    assert counts["public"] == 1 and counts["public_with_masks"] == 1
+    assert (counts["synthetic"], counts["synthetic_shown"], counts["private_viva"]) == (8, 6, 1)
+
+
+def test_index_sections_links_and_notes(campaigns):
+    c, y = campaigns
+    index, entries, written = ui.build_index(c, public_yamls=(y,))
+    assert index == c / "index.html" and written == len(entries) == 18
+    page = index.read_text(encoding="utf-8")
+    titles = [
+        "Main experiment on cilia (main_v1, frozen, tag results-v1)",
+        "Overnight exploratory run on cilia (validation only, 1 repeat)",
+        "Public demo data (BBBC038 nuclei, real short training, masks shown)",
+        "Synthetic demos (MockTrainer scores are not real)",
+        "Start a live demo",
+    ]
+    where = [page.index(f">{t}</h2>") for t in titles]
+    assert where == sorted(where)
+    main, overnight, public, synthetic, live = (
+        page[a:b] for a, b in zip(where, [*where[1:], len(page)], strict=True)
+    )
+    assert 'href="main_v1/llm_reflection/r1/demo.html"' in main  # relative: works if the folder moves
+    assert 'href="main_v1/ref_defaults/r0/demo.html"' in main
+    assert main.count(">open</a>") == 6 and main.count('rowspan="2"') == 3  # grouped by method
+    assert main.count("case study in the paper (decision trace table)") == 1
+    row_r1 = _cells(_row(main, 'href="main_v1/llm_reflection/r1/demo.html"'))
+    assert row_r1[0].startswith("r1") and "case study in the paper" in row_r1[0]
+    assert row_r1[1:] == ["1", "300", "0.350", "0.700", "5", "budget used up", "open"]
+    # the columns: method, repeat, trials, GPU-s, val mAP50-95, val mAP50, LLM calls, stop reason, page
+    assert _cells(_row(main, 'href="main_v1/random/r0/demo.html"')) == [
+        *("Random", "r0", "1", "300", "0.350", "0.700", "-", "budget used up", "open")
+    ]
+    ref_row = _cells(_row(main, 'href="main_v1/ref_defaults/r0/demo.html"'))
+    assert ref_row[:2] == ["Ref. defaults", "r0"] and ref_row[6:] == [
+        *("-", "fixed configuration, outside the search budget", "open")
+    ]
+    # the repeat cell links too (a narrow window may hide the 'open' column), and wide tables scroll
+    assert '<td><a href="main_v1/random/r1/demo.html">r1</a></td>' in main
+    assert page.count('<div class="tablewrap"><table class="idx">') == page.count('<table class="idx">') == 5
+    assert "patient data: no images are shown; masks are in a private gallery" in main
+    assert "held-out test, evaluated once" in main and "LLM + reflection 0.193 ± 0.016" in main
+    assert "TPE 0.218 ± 0.013" in main and "fixed configuration, outside the search budget" in main
+    assert overnight.count(">open</a>") == 2 and "case study" not in overnight
+    assert _cells(_row(overnight, 'href="overnight_exploratory_v1/tpe/r0/demo.html"')) == [
+        *("TPE", "r0", "1", "300", "0.350", "0.700", "-", "budget used up", "open")
+    ]
+    assert 'href="viva_20990101-000000/llm_reflection/r0/demo.html"' in public
+    pub_row = _cells(_row(public, 'href="viva_20990101-000000/llm_reflection/r0/demo.html"'))
+    assert pub_row[0].startswith("viva_20990101-000000") and pub_row[1:7] == [
+        *("qwen3.5:9b-q4_K_M", "1", "0.350", "0.700", "5", "budget used up")
+    ]
+    assert "viva_20990101-000001" in public and "not recognised as public" in public
+    assert synthetic.count(">open</a>") == 6 and "2 older synthetic runs not listed" in synthetic
+    listed = [e.campaign for e in ui._newest_first(e for e in entries if e.section == "synthetic")][:6]
+    assert [synthetic.index(cid) for cid in listed] == sorted(synthetic.index(cid) for cid in listed)
+    assert listed[0] == "viva_20990103-000000" and "scripted stand-in (--fake-llm)" in synthetic
+    assert "viva_20990102-000000" not in synthetic and "viva_20990102-000001" not in synthetic  # the oldest
+    for sub in ("quick", "quick --fake-llm", "real --budget 300", "index"):
+        assert f".venv/bin/python scripts/demo_ui.py {sub}</code>" in live
+    assert "cannot start programs" in live
+    real = live.split("demo_ui.py real --budget 300</code>")[1]
+    assert "the local LLM decides (Ollama must be running)" in real.split("</div>", 2)[1]
+    assert str(tmp_home := Path.home()) not in page and str(c) not in page and "file://" not in page
+    assert "http://" not in page and "https://" not in page and tmp_home.as_posix() not in page
+
+
+def test_index_shows_images_only_for_public_runs(campaigns):
+    c, y = campaigns
+    image = pytest.importorskip("PIL.Image")
+    sheet = ui.DEFAULT_GALLERY / "contact_agent_best.png"
+    image.new("RGB", (1600, 900), (30, 90, 200)).save(sheet)  # a real PNG: the index embeds a small JPEG
+    index, entries, _ = ui.build_index(c, public_yamls=(y,))
+    page = index.read_text(encoding="utf-8")
+    assert page.count("<img") == 1
+    public = page.split('id="public"')[1].split('id="synthetic"')[0]
+    img_row = public.split("<img")[0].rsplit("<tr>", 1)[1]
+    assert "viva_20990101-000000" in img_row and "data:image/jpeg;base64," in public
+    uri = public.split('src="', 1)[1].split('"', 1)[0]
+    import base64
+    import io
+
+    thumb = image.open(io.BytesIO(base64.b64decode(uri.split(",", 1)[1])))
+    assert thumb.width == ui.THUMB_WIDTH and abs(thumb.height - 900 * ui.THUMB_WIDTH / 1600) <= 1
+    for e in entries:
+        run_page = (e.run_dir / "demo.html").read_text(encoding="utf-8")
+        assert ("<img" in run_page) == (e.section == "public"), e.run_dir
+
+
+def test_a_gallery_naming_a_non_public_run_is_never_embedded(campaigns, tmp_path):
+    """The fingerprint check on its own: a BBBC038 gallery copy whose manifest names the run (so find_gallery
+    would pick it) is still not shown for a run whose data is private or synthetic, nor for main_v1."""
+    c, y = campaigns
+    for cid in ("viva_20990101-000001", "viva_20990102-000003", "main_v1"):
+        g = gallery(tmp_path, name=f"bbbc038_demo_{cid}")
+        assert g == ui.run_gallery_dir(cid)
+        (g / "manifest.json").write_text(
+            json.dumps(
+                {"dataset_name": "bbbc038", "split": "val", "argv": [f"agent_best=campaigns/{cid}/x.pt"]}
+            )
+        )
+        assert ui.find_gallery(cid) == g
+    index, entries, _ = ui.build_index(c, public_yamls=(y,))
+    assert index.read_text(encoding="utf-8").count("<img") == 1  # only the public run's thumbnail
+    for e in entries:
+        if e.campaign in ("viva_20990101-000001", "viva_20990102-000003", "main_v1"):
+            assert e.section != "public" and e.view.gallery is None
+            assert "<img" not in (e.run_dir / "demo.html").read_text(encoding="utf-8"), e.run_dir
+
+
+def test_fake_llm_run_with_real_public_training_stays_in_the_public_section(campaigns):
+    c, y = campaigns
+    sha = ui.data_fingerprint(y, ("train", "val"))["sha256"]
+    campaign_run(c, "viva_20990101-000002", data={"sha256": sha}, llm_model="fake")
+    entries = {e.campaign: e for e in ui.load_index(c, public_yamls=(y,))}
+    e = entries["viva_20990101-000002"]
+    assert ui.llm_kind(e.view) == "fake" and e.section == "public"  # real scores and masks: not 'synthetic'
+    page = ui.render_index(list(entries.values()), c)
+    public = page.split('id="public"')[1].split('id="synthetic"')[0]
+    assert "scripted stand-in (--fake-llm), not intelligent" in _row(public, "viva_20990101-000002")
+    assert "viva_20990101-000002" not in page.split('id="synthetic"')[1]
+
+
+def test_run_pages_link_back_to_the_index(campaigns, tmp_path):
+    c, y = campaigns
+    lone = make_run(tmp_path / "elsewhere")
+    assert "back to all runs" not in ui.render_page(ui.load_run(lone, public_yamls=()))  # no index there
+    ui.build_index(c, public_yamls=(y,))
+    for run in (c / "main_v1" / "random" / "r1", c / "viva_20990102-000003" / "llm_reflection" / "r0"):
+        page = (run / "demo.html").read_text(encoding="utf-8")
+        assert '<div class="backnav"><a href="../../../index.html">← back to all runs</a></div>' in page
+    later = campaign_run(c, "viva_20990104-000000", trainer="mock")  # e.g. a 'quick' run after the index
+    page = ui.render_run(later, public_yamls=(y,)).read_text(encoding="utf-8")
+    assert 'href="../../../index.html"' in page
+    (c / "index.html").write_text("<html>someone else's index</html>")  # not ours: no link
+    assert "back to all runs" not in ui.render_page(ui.load_run(later, public_yamls=()))
+
+
+def test_non_llm_runs_render_without_decision_cards(campaigns):
+    c, y = campaigns
+    ui.build_index(c, public_yamls=(y,))
+    rand = (c / "main_v1" / "random" / "r0" / "demo.html").read_text(encoding="utf-8")
+    ref = (c / "main_v1" / "ref_defaults" / "r0" / "demo.html").read_text(encoding="utf-8")
+    llm = (c / "main_v1" / "llm_reflection" / "r0" / "demo.html").read_text(encoding="utf-8")
+    assert 'plabel">Decision' in llm and 'plabel">Reflection' in llm  # the agent's page is unchanged
+    for page in (rand, ref):
+        for noise in (
+            'plabel">Decision',
+            'plabel">Reflection',
+            "no transcript of the LLM calls",
+            "LLM unknown",
+            "LLM calls",
+            ">predicted<",
+            "hypothesis supported",
+            "agent predicted",
+            "no lesson recorded",
+            'class="actions"',
+        ):
+            assert noise not in page, noise
+        assert 'plabel">Proposed by' in page and "LLM</b> none (this method does not use an LLM)" in page
+        assert '<b>score</b><span><span class="score">0.3500</span> val mask mAP50-95' in page
+    assert "drawn at random" in rand and "The trials, one by one" in rand and "of 900 budget" in rand
+    assert '<svg class="progress"' in rand and "stop reason: budget used up" in rand
+    assert "fixed configuration, outside the search budget" in ref and "Reference run:" in ref
+    assert '<svg class="progress"' not in ref and "GPU budget" not in ref and "s left" not in ref
+    assert "the agent decided to stop" not in ref and "search space</b> no search" in ref
+    assert "BEST (selected)" in rand and "BEST (selected)" not in ref  # one fixed trial is not a selection
+    assert "★" in rand and 'class="bestrow"' in rand and "★" not in ref and 'class="bestrow"' not in ref
+    assert 'plabel">Proposed by</div><div>a random draw from the search space' in rand
+    assert "no LLM, no reasoning" not in rand  # said once in the intro, not in every card
+
+
+def test_tpe_cards_name_the_start_up_draws(tmp_path):
+    run = campaign_run(tmp_path / "campaigns", "main_v1", "tpe", 0)
+    rows = []
+    for i in range(5):
+        rec = json.loads(record(i, 0.3 + i / 100).model_dump_json())
+        rec.update(method="tpe", trial_id=f"tpe-r0-t{i:02d}", plan=None, reflection=None)
+        if i == 1:  # failed: Optuna is told FAIL, so it does not count towards the start-up draws
+            rec["result"].update(status="failed_oom", val_mask_map50_95=None, val_mask_map50=None)
+        rows.append(rec)
+    (run / "trials.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+    labels = ui.tpe_labels(ui.load_run(run, public_yamls=()).records, 3)
+    assert labels == {
+        0: "random start-up draw (1 of 3)",
+        1: "random start-up draw (2 of 3)",
+        2: "random start-up draw (3 of 3)",
+        3: "random start-up draw (one more: a failed trial does not count towards the 3)",
+        4: "TPE model, built on the earlier scores",
+    }
+    page = ui.render_page(ui.load_run(run, public_yamls=()))
+    assert 'plabel">Proposed by</div><div>random start-up draw (1 of 3)</div>' in page
+    assert 'plabel">Proposed by</div><div>TPE model, built on the earlier scores</div>' in page
+    assert "Proposed by</div><div>proposed by" not in page and page.count("Optuna&#x27;s TPE sampler") == 1
+    assert "its first 3 scored trials are random start-up draws" in page  # the intro, once
+    manifest = json.loads((run / "manifest.json").read_text())
+    (run / "manifest.json").write_text(json.dumps({**manifest, "tpe": {"n_startup_trials": 1}}))
+    page = ui.render_page(ui.load_run(run, public_yamls=()))
+    assert "random start-up draw (1 of 1)" in page and "its first 1 scored trials" in page
+
+
+def test_malformed_runs_do_not_stop_the_index(campaigns, monkeypatch, capsys):
+    c, y = campaigns
+    odd = c / "main_v1" / "llm_reflection" / "r0"  # 'llm' a string, 'space_dimensions' a list
+    manifest = json.loads((odd / "manifest.json").read_text())
+    (odd / "manifest.json").write_text(json.dumps({**manifest, "llm": "qwen", "space_dimensions": ["x"]}))
+    rand = c / "main_v1" / "random" / "r1"  # a trial whose config, plan and budget are strings
+    rec = json.loads((rand / "trials.jsonl").read_text())
+    rec.update(config="<b>odd</b>", plan="p", budget="b")
+    (rand / "trials.jsonl").write_text(json.dumps(rec) + "\n")
+    unreadable = {c / "main_v1" / "ref_defaults" / "r1", c / "viva_20990101-000001" / "llm_reflection" / "r0"}
+    no_page = c / "viva_20990102-000004" / "llm_reflection" / "r0"
+    load_run, render_page = ui.load_run, ui.render_page
+
+    def fake_load(run_dir, **kw):
+        if run_dir in unreadable:
+            raise RuntimeError(f"secret detail {run_dir}")  # the message must not reach the page
+        return load_run(run_dir, **kw)
+
+    def fake_render(view, **kw):
+        if view.run_dir == no_page:
+            raise ValueError("secret detail")
+        return render_page(view, **kw)
+
+    monkeypatch.setattr(ui, "load_run", fake_load)
+    monkeypatch.setattr(ui, "render_page", fake_render)
+    assert ui.main(["index", "--campaigns", str(c), "--data", str(y), "--no-open"]) == 0
+    assert "could not be read or rendered (listed without a link): 3" in capsys.readouterr().out
+    page = (c / "index.html").read_text(encoding="utf-8")
+    assert "secret detail" not in page and str(c) not in page
+    main = page.split('id="main"')[1].split('id="overnight"')[0]
+    assert _cells(_row(main, "could not be read (RuntimeError)")) == [
+        *("r1", "could not be read (RuntimeError)", "-")
+    ]
+    assert (
+        "main_v1/ref_defaults/r1/demo.html" not in page
+        and not (c / "main_v1/ref_defaults/r1/demo.html").exists()
+    )
+    assert _cells(_row(main, 'href="main_v1/llm_reflection/r0/demo.html"'))[1:4] == ["r0", "1", "300"]
+    assert "llm_reflection/r0/demo.html" in main and (odd / "demo.html").is_file()
+    assert "&lt;b&gt;odd&lt;/b&gt;" in (rand / "demo.html").read_text(encoding="utf-8")
+    synthetic = page.split('id="synthetic"')[1].split('id="live"')[0]
+    assert "page could not be rendered (ValueError)" in _row(synthetic, "viva_20990102-000004")
+    assert "viva_20990102-000004/llm_reflection" not in page and not (no_page / "demo.html").exists()
+    assert "Viva runs that could not be read" in synthetic
+    assert "could not be read (RuntimeError)" in _row(synthetic, "viva_20990101-000001")
+    assert "viva_20990101-000001" not in page.split('id="public"')[1].split('id="synthetic"')[0]
+
+
+def test_index_leaves_the_live_page_of_a_running_run_alone(campaigns):
+    c, y = campaigns
+    running = campaign_run(
+        c, "viva_20990105-000000", trainer="mock", finished=False, started="2099-01-05T00:00:00+00:00"
+    )
+    (running / "demo.html").write_text("LIVE PAGE OF ANOTHER PROCESS", encoding="utf-8")
+    index, entries, written = ui.build_index(c, public_yamls=(y,))
+    assert (running / "demo.html").read_text(encoding="utf-8") == "LIVE PAGE OF ANOTHER PROCESS"
+    assert written == len(entries) - 1
+    assert "running now" in _row(index.read_text(encoding="utf-8"), "viva_20990105-000000")
+
+
+def test_cmd_index_prints_the_counts(campaigns, capsys):
+    c, y = campaigns
+    assert ui.main(["index", "--campaigns", str(c), "--data", str(y), "--no-open"]) == 0
+    out = capsys.readouterr().out
+    assert (
+        "main_v1: 6 runs | overnight: 2 | public BBBC038: 1 (1 with masks) | synthetic: 8 (6 listed)" in out
+    )
+    assert "run pages written: 18" in out and str(Path.home()) not in out
+    assert ui.main(["index", "--campaigns", str(c / "nowhere"), "--no-open"]) == 1
+
+
+def test_cmd_index_says_so_when_no_browser_opens(campaigns, capsys, monkeypatch):
+    c, y = campaigns
+    opened: list[str] = []
+    monkeypatch.setattr(ui.webbrowser, "open", lambda uri: opened.append(uri) or False)
+    assert ui.main(["index", "--campaigns", str(c), "--data", str(y)]) == 3  # the launcher then exits 1
+    assert len(opened) == 1 and "by hand" in capsys.readouterr().err
+    monkeypatch.setattr(ui.webbrowser, "open", lambda uri: True)
+    assert ui.main(["index", "--campaigns", str(c), "--data", str(y)]) == 0
+
+
+def test_live_commands_for_windows_and_for_a_repository_outside_home(monkeypatch, tmp_path):
+    rel = ui.ROOT.relative_to(Path.home())
+    posix = ui._live_box(windows=False)
+    assert f"cd ~/{rel.as_posix()} &amp;&amp; .venv/bin/python scripts/demo_ui.py quick</code>" in posix
+    assert "Demo_Arayuzu.command" in posix and "/path/to/" not in posix
+    win = ui._live_box(windows=True)
+    folder = str(rel).replace("/", "\\")
+    assert (
+        f"cd /d &quot;%USERPROFILE%\\{folder}&quot; &amp;&amp; .venv\\Scripts\\python scripts\\demo_ui.py "
+        "real --budget 300</code>"
+    ) in win
+    assert "~/" not in win and ".venv/bin" not in win and "Command Prompt" in win
+    monkeypatch.setattr(ui, "ROOT", tmp_path / "cilia-agent")  # not under the home folder
+    # four commands, each in the code and in the copy button, plus the note that names the placeholder
+    for windows, where in ((False, "/path/to/cilia-agent"), (True, "C:\\path\\to\\cilia-agent")):
+        box = ui._live_box(windows=windows)
+        assert box.count(where) == 9 and "&lt;repo&gt;" not in box and str(tmp_path) not in box
+        assert "Replace <code>" in box
