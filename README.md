@@ -198,6 +198,16 @@ and writes `campaigns/viva_<UTC stamp>/` (git-ignored). Mock scores are syntheti
 `--real-train` trains on a tiny space (yolov8n-seg, 320 px, 3 or 5 epochs) with a 150 GPU-s budget; the
 Ultralytics output goes to each trial's `worker.log`, not to the screen.
 
+A readable page instead of the terminal (static HTML, no server; masks only for public data):
+
+```bash
+.venv/bin/python scripts/demo_ui.py quick                                  # real LLM, MockTrainer (SYNTHETIC scores), about 2 min
+.venv/bin/python scripts/demo_ui.py real --budget 300                      # real LLM + real short training on public BBBC038v1
+.venv/bin/python scripts/demo_ui.py show campaigns/viva_20261220-034510    # an earlier recorded run
+```
+
+`scripts/demo_bbbc038.sh` runs the same BBBC038v1 demo without the page.
+
 Before the viva:
 
 - Time the BBBC038v1 run once on this Mac and raise `--budget` if fewer than two trials fit. Its first run
@@ -208,18 +218,25 @@ Before the viva:
 
 ## Results
 
-> **Placeholder.** This section is filled in from `results/main_v1/` only after the single test evaluation.
-> Sources: `tables/summary_paper.csv`, `tables/runs.csv`, `tables/paired_summary.csv`,
-> `tables/decision_quality_summary.csv` and `figures/f1_anytime.pdf` to `figures/f5_explored_configs.pdf`.
+Frozen campaign `main_v1` (tag `results-v1`), mask mAP50-95 on the held-out test split (200 frames, 7 recordings),
+evaluated once. Sources: `results/main_v1/tables/summary_paper.csv` and `runs.csv`; the paper is
+[paper/main.pdf](paper/main.pdf). Video: `<link to be added>`.
 
-| Method | Test mask mAP50-95, mean ± std (R = 3) | Repeats 0 / 1 / 2 | Selected val mask mAP50-95 | Trials per search | LLM calls per search |
-|---|---|---|---|---|---|
-| LLM + reflection | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` |
-| LLM, no reflection | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` |
-| Random search | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` | - |
-| TPE | `<fill in>` | `<fill in>` | `<fill in>` | `<fill in>` | - |
-| Ref. defaults (3 seeds, outside budget) | `<fill in>` | `<fill in>` | `<fill in>` | 1 | - |
-| Ref. manual (3 seeds, outside budget) | `<fill in>` | `<fill in>` | `<fill in>` | 1 | - |
+| Method | Test mask mAP50-95, mean ± std (R = 3) | Repeats 0 / 1 / 2 | Test mask mAP50 | Selected val mask mAP50-95 | Trials per search | LLM calls per search |
+|---|---|---|---|---|---|---|
+| LLM + reflection | 0.193 ± 0.016 | 0.177 / 0.209 / 0.194 | 0.589 ± 0.026 | 0.342 ± 0.014 | 5.0 | 13.7 |
+| LLM, no reflection | 0.192 ± 0.010 | 0.193 / 0.182 / 0.201 | 0.591 ± 0.040 | 0.318 ± 0.004 | 7.0 | 12.7 |
+| Random search | 0.192 ± 0.011 | 0.204 / 0.184 / 0.187 | 0.576 ± 0.030 | 0.328 ± 0.020 | 7.7 | - |
+| TPE | 0.218 ± 0.013 | 0.209 / 0.212 / 0.233 | 0.624 ± 0.047 | 0.339 ± 0.007 | 6.0 | - |
+| Ref. defaults (3 seeds, outside budget) | 0.199 ± 0.019 | 0.205 / 0.177 / 0.213 | 0.607 ± 0.034 | 0.327 ± 0.004 | 1 | - |
+| Ref. manual (3 seeds, outside budget) | 0.192 ± 0.011 | 0.205 / 0.184 / 0.188 | 0.609 ± 0.049 | 0.328 ± 0.016 | 1 | - |
+
+At the same GPU-time budget the LLM agent, with or without reflection, did not beat TPE: TPE was ahead in all three
+repeats, and the agents were level with random search. Validation scores were close (0.32 to 0.34) for all methods,
+and every method lost about 0.12 to 0.15 from validation to test. An exploratory overnight extension (wider space
+with YOLO11, one repeat, validation only) is reported separately in
+[results/exploratory_v1/OVERNIGHT_SUMMARY.md](results/exploratory_v1/OVERNIGHT_SUMMARY.md); it does not change
+this result.
 
 ## Data and privacy
 
