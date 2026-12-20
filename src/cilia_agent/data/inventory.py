@@ -1,6 +1,6 @@
 """Inventory of an unknown annotation export: STRUCTURE AND COUNTS ONLY.
 
-The output of this module is meant to be pasted to an AI assistant, so it never contains file names,
+The output of this module is meant to be shared (in an issue or a message), so it never contains file names,
 folder names below the root, dataset or video names, paths or image content. It contains: format guess,
 counts, geometry types, class names (label names such as 'cilia', truncated to 40 characters), histograms
 (objects per image, image sizes) and grouping signals. Unknown strings found in the data (extensions,
