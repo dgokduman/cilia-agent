@@ -212,9 +212,9 @@ Before the viva:
 
 - Time the BBBC038v1 run once on this Mac and raise `--budget` if fewer than two trials fit. Its first run
   writes the Ultralytics disk cache (`.npy` files) next to the BBBC038 images (outside the repository).
-- `viva_demo.py` has no option for the task sentence. It always uses `llm.task_description` from
-  `configs/campaign.yaml`, the cilia text, so in the BBBC038 demo the agent is told that the images are
-  cilia frames. Say so in the demo, or add such an option to the script before the viva.
+- With `--real-train` on public data, `viva_demo.py` sets the agent's task text and the dataset id to match
+  the data (BBBC038v1: cell nuclei, `bbbc038_v1`; coco8). Runs recorded before 2026-12-20 evening still used
+  the cilia text; their demo page says so.
 
 ## Results
 

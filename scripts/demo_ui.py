@@ -1722,7 +1722,7 @@ def _header_html(view: RunView, *, live: bool, phase_note: str | None, failed: b
         if view.uses_llm and (task is None or "cilia" in str(task).lower()):
             out.append(
                 '<div class="small muted">Note: the agent\'s task text still describes the cilia dataset '
-                f"(viva_demo.py has no option to change it); the images are {esc(name)}.</div>"
+                f"(this run was recorded before viva_demo.py matched the task text to the data); the images are {esc(name)}.</div>"
             )
     else:
         out.append(

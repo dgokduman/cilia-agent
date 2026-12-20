@@ -26,7 +26,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))  # works without `pip install -e .`
 
-from cilia_agent.agent.prompts import TOOL_RESULT_PREFIX  # noqa: E402
+from cilia_agent.agent.prompts import TOOL_RESULT_PREFIX, clean_task_description  # noqa: E402
 from cilia_agent.agent.scripted import scripted_client  # noqa: E402
 from cilia_agent.campaign import (  # noqa: E402
     SPACE_FILE,
@@ -47,6 +47,32 @@ TINY_SPACE = {  # --real-train only: every trial finishes in seconds on a laptop
     "lr0": (0.001, 0.003),
     "augmentation_profile": ("light", "default"),
 }
+
+
+# --real-train on public data: the agent's task text and the dataset id must describe the data actually trained on
+PUBLIC_DATASETS = {
+    "bbbc038": (
+        "bbbc038_v1",
+        "You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a small "
+        "single-class microscopy dataset of cell nuclei (public BBBC038 images).",
+    ),
+    "coco8": (
+        "coco8_seg",
+        "You choose training runs (trials) for a YOLOv8 instance segmentation model (Ultralytics) on a tiny "
+        "public sample of everyday photos (COCO8, several object classes).",
+    ),
+}
+
+
+def dataset_settings(data: str | None, real_train: bool) -> tuple[str, str] | None:
+    """(dataset_id, task text) for a public --real-train dataset, or None to keep campaign.yaml (cilia)."""
+    if not real_train or not data:
+        return None
+    name = str(data).lower()
+    for key, settings in PUBLIC_DATASETS.items():
+        if key in name:
+            return settings
+    return None
 
 
 def _short(cfg: Any) -> str:
@@ -150,6 +176,15 @@ def main(argv: list[str] | None = None) -> int:
             budget=args.budget or 150,
             min_trial=args.min_trial or 20,
         )
+        public = dataset_settings(args.data, real_train=True)
+        if public:
+            dataset_id, task = public
+            cfg = cfg.model_copy(
+                update={
+                    "dataset_id": dataset_id,
+                    "llm": cfg.llm.model_copy(update={"task_description": clean_task_description(task)}),
+                }
+            )
         trainer = build_trainer(cfg, data_yaml=args.data)
     else:
         space = SearchSpace.from_yaml(SPACE_FILE)
@@ -163,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
         f"method {method}: budget {cfg.budget_gpu_seconds:.0f} GPU s, min trial {cfg.min_trial_seconds:.0f} s"
     )
     echo(f"trainer {trainer.kind}{' (SYNTHETIC scores)' if synthetic else ''}, space {space.size} configs")
+    echo(f"dataset_id {cfg.dataset_id}; task text: {cfg.llm.task_description}")
     try:
         if args.fake_llm:
             echo("LLM: scripted stand-in (fixed order of untried configs; not a model)")
